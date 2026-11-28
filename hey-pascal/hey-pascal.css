@@ -1,0 +1,63 @@
+/* Hey Pascal (/hey-pascal/): corporate family (sitio.css) plus the pieces of this page only. */
+
+.hp ::selection { background: var(--amber); color: var(--ink); }
+.hp { accent-color: var(--amber); caret-color: var(--amber-2); }
+
+/* Pascal's face in the nav and the closing band: a circle ringed in yellow (DESIGN.md, Shapes). */
+.hp-face, .hp-close-face { border-radius: 50%; box-shadow: 0 0 0 2px var(--amber); object-fit: cover; }
+
+/* ---------- Hero ---------- */
+.hp-hero h1 { max-width: 13ch; text-wrap: balance; }
+.hp-stage { padding: 40px 0; }
+.hp-art { position: relative; z-index: 1; width: min(100%, 440px); margin: 0; border-radius: 40px; overflow: hidden; box-shadow: var(--shadow-2); transform: rotate(2deg); animation: hp-arrive 1s .15s var(--ease-out) backwards; }
+.hp-art img { display: block; width: 100%; height: auto; }
+@keyframes hp-arrive { from { opacity: 0; transform: rotate(6deg) translateY(24px) scale(.96); filter: blur(6px); } }
+.hp-say { max-width: 290px; }
+.hp-say strong { font-size: .84rem; }
+.hp-stage .fc-a { top: 2%; right: -4%; }
+.hp-stage .fc-b { bottom: 4%; left: 0; }
+
+/* ---------- What you say, what it does ---------- */
+.hp-says { display: grid; gap: 14px; counter-reset: none; }
+.hp-say-row { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 20px 40px; align-items: center; padding: 26px 28px; border-radius: var(--r-lg); background: var(--paper); border: 1px solid var(--line-2); }
+.hp-say-row.is-live { border-color: var(--ink-3); box-shadow: var(--shadow-1); }
+.hp-bubble { position: relative; justify-self: start; display: flex; gap: 10px; align-items: flex-start; padding: 14px 18px; border-radius: 20px 20px 20px 6px; background: #DCF8C6; font-size: 1.04rem; font-weight: 550; line-height: 1.4; color: var(--ink); }
+.hp-bubble .i { flex: none; width: 18px; height: 18px; margin-top: 3px; color: #2D5B1B; }
+.hp-does h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-family: var(--display); font-size: clamp(1.25rem, 2.2vw, 1.5rem); font-weight: 700; letter-spacing: -0.02em; }
+.hp-does p { margin-top: 8px; color: var(--ink-2); max-width: 46ch; }
+.hp-does .tlink { display: inline-block; margin-top: 10px; }
+.hp-fine { margin-top: 16px; font-size: .86rem; color: var(--ink-2); }
+
+/* ---------- Price ---------- */
+.hp-price-grid { display: grid; grid-template-columns: .85fr 1.15fr; gap: 40px 64px; align-items: start; }
+.hp-price-grid .head { margin: 0; position: sticky; top: calc(var(--nav-h) + 32px); }
+.hp-price { padding: 34px; border-radius: var(--r-lg); background: var(--paper); border: 1px solid var(--line-2); box-shadow: var(--shadow-2); }
+.hp-price-amount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.hp-price-amount span { font-family: var(--display); font-size: clamp(2.6rem, 5vw, 3.4rem); font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.hp-price-amount small { font-size: 1rem; color: var(--ink-2); }
+.hp-price-trial { display: flex; align-items: center; gap: 10px; margin: 14px 0 22px; padding: 10px 14px; border-radius: 14px; background: var(--amber-soft); color: #3D3420; font-weight: 600; }
+.hp-price-trial .i { flex: none; width: 20px; height: 20px; color: var(--amber-ink); }
+.hp-price-note { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); font-size: .95rem; color: var(--ink-2); }
+
+/* ---------- Closing ---------- */
+.hp-close { display: grid; grid-template-columns: auto 1fr; gap: 28px 40px; align-items: center; max-width: 900px; }
+.hp-close-face { width: 120px; height: 120px; box-shadow: 0 0 0 4px var(--paper), 0 24px 40px -22px rgba(90, 60, 0, .6); }
+.hp-close p:not(.contact-alt) { margin-top: 12px; font-size: 1.15rem; color: #3D3420; }
+.hp-close .btn { margin-top: 22px; }
+
+@media (max-width: 960px) {
+  .hp-price-grid { grid-template-columns: 1fr; }
+  .hp-price-grid .head { position: static; }
+  .hp-stage .fc-a { right: 0; }
+  .hp-stage .fc-b { left: 0; }
+}
+@media (max-width: 680px) {
+  .hp-say-row { grid-template-columns: 1fr; padding: 22px 20px; }
+  .hp-price { padding: 26px 22px; }
+  .hp-close { grid-template-columns: 1fr; text-align: left; }
+  .hp-close-face { width: 88px; height: 88px; }
+  .hp-say { max-width: 230px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-art { animation: none; }
+}

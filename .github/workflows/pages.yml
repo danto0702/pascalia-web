@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
       # Solo se publica el sitio: quedan fuera las herramientas internas
-      # (.claude, .agents, .github, supabase, docs) y los archivos del repositorio.
+      # (.claude, .agents, .github, supabase, docs, tests) y los archivos del repositorio.
       - name: Verificar cumplimiento legal y accesibilidad
         run: python3 .github/scripts/cumplimiento.py .
       - name: Preparar el sitio
@@ -33,7 +33,7 @@ jobs:
           git archive HEAD | tar -x -C _site
           rm -rf _site/.github _site/.claude _site/.agents _site/supabase _site/servicios \
                  _site/README.md _site/.gitignore _site/CLAUDE.md _site/AGENTS.md \
-                 _site/PRODUCT.md _site/DESIGN.md _site/.impeccable _site/docs _site/CUMPLIMIENTO.md
+                 _site/PRODUCT.md _site/DESIGN.md _site/.impeccable _site/docs _site/CUMPLIMIENTO.md _site/tests
           test -f _site/index.html && test -f _site/CNAME && test -f _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

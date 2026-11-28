@@ -43,7 +43,8 @@ Success for the site: a visitor from the primary audience understands what Cuent
   - `/fanatikos/`: Fanátikos, management of amateur football championships, with a demo in `/fanatikos/demo/` (noindex; data stays in the browser). The page states it is in testing with one championship.
   - `/PascalPDF_Studio/`: PascalPDF Studio, a browser tool to edit and sign PDF, with accounts, an admin area, a third-party signing flow (`firmar/`) and its own política and términos.
   - `/PascalSign/`: Pascal Sign, an installable app (web manifest and service worker) to sign PDF from the phone; signatures and documents stay on the device.
-  - `/pascal/`: teaser page for Pascal ("Muy pronto"), noindex and outside the sitemap until the official launch.
+  - `/hey-pascal/` (added 2026-11-28, owner): **Hey Pascal de PascalIA**, the personal assistant on WhatsApp (+57 312 388 5012). CuentaFacil is available today; Wallet, Daily and signing/converting PDF from the chat are marked "Muy pronto"; the price at opening ($19.900 al mes, IVA incluido, 7 días de prueba gratis, sin renovación automática) is published as not yet on sale. Owner-supplied art in `hey-pascal/`. It also supports Meta's review of the WhatsApp display name «Hey Pascal de PascalIA».
+  - `/pascal/`: former teaser; now redirects to `/hey-pascal/` (owner, 2026-11-28).
   - `/reembolsos/`, `/politica-de-cookies/`, `/eliminar-mis-datos/`, `/aviso-legal/`: legal pages.
 - PascalBot (`pascalbot/`) is a chat widget on `/` and `/cuentafacil/` that answers questions about the scope of CuentaFacil and sends anything about a specific cuenta to WhatsApp.
 - `servicios/convertidor/` is a Word to PDF conversion service deployed on Railway; it is not part of the published site.
