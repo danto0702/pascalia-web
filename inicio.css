@@ -96,9 +96,9 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
 .nav-links a:not(.btn) { padding: 10px 12px; border-radius: 10px; text-decoration: none; color: var(--ink-2); font-weight: 500; font-size: .97rem; transition: color .2s, background-color .2s; }
 .nav-links a:not(.btn):hover { color: var(--ink); background: var(--cream); }
 .nav-links a:not(.btn) { white-space: nowrap; }
-/* Menú largo de la portada: compacto en todo el escritorio para que sus 12 enlaces
-   quepan en el contenedor de 1200 px (debajo de 1241 px pasa al botón «Menú») */
-@media (min-width: 1241px) {
+/* Menú largo de la portada: compacto en todo el escritorio para que sus 13 enlaces
+   quepan en el contenedor de 1200 px (debajo de 1400 px pasa al botón «Menú») */
+@media (min-width: 1400px) {
   .nav-links { gap: 0; }
   .nav-links a:not(.btn) { padding: 10px 5px; font-size: .88rem; }
   .nav-links .nav-cta { margin-left: 6px; }
@@ -127,6 +127,9 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   border-radius: 0; transition: background-color .2s, padding .3s var(--ease-out);
 }
 .route-ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--cream); border: 1px solid var(--line-2); transition: background-color .2s, border-color .2s; }
+/* Hey Pascal: Pascal's face fills the icon tile, ringed in yellow like everywhere else. */
+.route-hey .route-ico { padding: 0; overflow: hidden; border-radius: 50%; border: 2px solid var(--amber); }
+.route-hey .route-ico img { width: 100%; height: 100%; object-fit: cover; }
 .route-txt { display: grid; gap: 2px; }
 .route-txt strong { font-weight: 650; font-size: 1.02rem; }
 .route-txt span { color: var(--ink-2); font-size: .93rem; }
@@ -355,7 +358,7 @@ a.item:hover .item-arrow { color: var(--ink); transform: translateX(4px); }
   .frag-cf { left: 0; } .frag-salud { right: 0; }
 }
 /* La portada tiene muchas secciones en el menú: se pliega antes que el resto del diseño */
-@media (max-width: 1240px) {
+@media (max-width: 1399px) {
   .menu-btn { display: inline-flex; }
   .nav-links {
     position: absolute; top: var(--nav-h); left: 0; right: 0; display: none; flex-direction: column; align-items: stretch; gap: 0;

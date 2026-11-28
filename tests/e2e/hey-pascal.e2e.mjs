@@ -68,6 +68,36 @@ for (const [name, viewport] of [['celular', { width: 390, height: 844 }], ['comp
   check(errors.length === 0, `sin errores ni recursos rotos ${errors.join(' | ')}`);
   await page.close();
 }
+// La página principal enlaza a Hey Pascal (menú y «Encuentra tu solución»), en celular y computador.
+for (const [name, viewport] of [['celular', { width: 390, height: 844 }], ['portátil', { width: 1024, height: 768 }], ['portátil 1280', { width: 1280, height: 800 }], ['computador', { width: 1366, height: 900 }], ['pantalla 1440', { width: 1440, height: 900 }]]) {
+  const home = await browser.newPage({ viewport, deviceScaleFactor: 2 });
+  await home.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await home.goto(`${base}/`, { waitUntil: 'networkidle' });
+  console.log(`— inicio, ${name}`);
+  check(await home.locator('#menu a[href="/hey-pascal/"]').count() === 1, 'el menú tiene Hey Pascal');
+  check(await home.locator('.routes a[href="/hey-pascal/"]').count() === 1, '«Encuentra tu solución» tiene Hey Pascal');
+  check(await home.locator('.footer a[href="/hey-pascal/"]').count() === 1, 'el pie tiene Hey Pascal');
+  const over = await home.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  check(over <= 0, `inicio sin desplazamiento horizontal (${over}px)`);
+  if (viewport.width >= 1400) {
+    const navH = await home.locator('.nav-inner').evaluate((e) => e.getBoundingClientRect().height);
+    check(navH <= 80, `el menú cabe en una línea (${Math.round(navH)}px)`);
+  } else {
+    // Más angosto: el menú se abre con su botón y ahí está Hey Pascal.
+    await home.getByRole('button', { name: /rechazar/i }).first().click().catch(() => {});
+    await home.locator('[data-menu-btn]').click();
+    check(await home.locator('#menu a[href="/hey-pascal/"]').isVisible(), 'Hey Pascal aparece al abrir el botón «Menú»');
+    await home.locator('[data-menu-btn]').click();
+  }
+  await home.getByRole('button', { name: /rechazar/i }).first().click().catch(() => {});
+  await home.waitForTimeout(1200);
+  if (OUT) await home.screenshot({ path: join(OUT, `inicio-${name}.png`) });
+  await home.locator('.routes a[href="/hey-pascal/"]').scrollIntoViewIfNeeded();
+  await home.locator('.routes a[href="/hey-pascal/"]').click();
+  await home.waitForURL(/\/hey-pascal\/$/);
+  check(home.url().endsWith('/hey-pascal/'), 'el enlace lleva a la página de Hey Pascal');
+  await home.close();
+}
 // La página anterior /pascal/ lleva a la nueva.
 const page = await browser.newPage();
 await page.goto(`${base}/pascal/`);
