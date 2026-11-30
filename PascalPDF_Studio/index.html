@@ -1292,6 +1292,7 @@
         // 5. RENDERIZADO DEL DOCUMENTO, MINIATURAS Y OBJETOS ARRASTRABLES
         // ============================================================================
         function renderCurrentPage() {
+            if (pdfPages[currentPageIndex] && pdfPages[currentPageIndex].lazy) setTimeout(asegurarPaginaVisible, 0);
             const page = pdfPages[currentPageIndex];
             const wrapper = document.getElementById('pdf-page-wrapper');
             const layer = document.getElementById('page-interactive-layer');
@@ -1896,6 +1897,19 @@
             currentPageIndex = index;
             selectedObjectId = null;
             renderCurrentPage();
+            asegurarPaginaVisible();
+        }
+
+        // La página que se ve se dibuja si aún no lo está; la siguiente se prepara de una vez
+        function asegurarPaginaVisible() {
+            const p = pdfPages[currentPageIndex];
+            if (p && p.lazy) {
+                const i = currentPageIndex;
+                cargarPagina(p).then(() => { if (currentPageIndex === i) renderCurrentPage(); }).catch(e => console.warn(e));
+            }
+            const sig = pdfPages[currentPageIndex + 1];
+            if (sig && sig.lazy) setTimeout(() => cargarPagina(sig).catch(() => {}), 300);
+            setTimeout(trabajoDeFondo, 800);
         }
 
         function movePageOrder(idx, dir) {
@@ -2818,36 +2832,33 @@
                 const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
                 pdfSources.push({ id: srcId, name: file.name, bytes, hash });
 
+                // Las páginas se dibujan cuando se ven (y en segundo plano): así abren rápido los PDF grandes
+                docsAbiertos[srcId] = pdfDoc;
                 const newPages = [];
                 for (let n = 1; n <= pdfDoc.numPages; n++) {
+                    if (n % 20 === 1) setBusy(`Abriendo "${file.name}"… página ${n} de ${pdfDoc.numPages}`);
                     const page = await pdfDoc.getPage(n);
                     const base = page.getViewport({ scale: 1 });
-                    const scale = (PAGE_W / base.width) * 2; // 2x para nitidez
-                    const viewport = page.getViewport({ scale });
-                    const canvas = document.createElement('canvas');
-                    canvas.width = Math.round(viewport.width);
-                    canvas.height = Math.round(viewport.height);
-                    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-                    const thumb = document.createElement('canvas');
-                    thumb.width = 64;
-                    thumb.height = Math.round(64 * canvas.height / canvas.width);
-                    thumb.getContext('2d').drawImage(canvas, 0, 0, thumb.width, thumb.height);
-                    const textItems = await extractTextLines(page, PAGE_W / base.width);
                     newPages.push({
-                        textItems,
+                        textItems: [],
                         id: 'page-' + srcId + '-' + n,
                         rotation: 0,
                         background: '#ffffff',
                         cropped: false,
                         h: Math.round(PAGE_W * base.height / base.width),
                         pdfW: base.width, pdfH: base.height,
-                        bgImage: canvas.toDataURL('image/jpeg', 0.85),
-                        thumb: thumb.toDataURL('image/jpeg', 0.7),
+                        bgImage: PAGINA_VACIA,
+                        thumb: null,
+                        lazy: true, sinTexto: true,
                         srcId,
                         srcIndex: n - 1,
                         objects: []
                     });
+                    page.cleanup();
                 }
+                // La primera página (o la que se va a mostrar) se dibuja antes de terminar
+                setBusy(`Abriendo "${file.name}"…`);
+                await cargarPagina(newPages[0]);
 
                 if (window.PascalTools) await PascalTools.afterImport(newPages, srcId, bytes);
                 if (window.PascalTools) PascalTools.clearSearch();
@@ -2883,6 +2894,86 @@
             } finally {
                 setBusy(null);
             }
+        }
+
+        // ---------- Páginas bajo demanda (PDF grandes) ----------
+        const PAGINA_VACIA = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%221%22 height=%221%22%3E%3Crect width=%221%22 height=%221%22 fill=%22white%22/%3E%3C/svg%3E';
+        const docsAbiertos = {};
+        const enCurso = new Map();
+        const dibujadas = []; // orden en que se dibujaron (para liberar memoria)
+        const MAX_DIBUJADAS = 24;
+
+        // Dibuja una página del PDF original: imagen de fondo, miniatura y texto editable
+        function cargarPagina(p) {
+            if (!p || !p.lazy) return Promise.resolve();
+            if (enCurso.has(p.id)) return enCurso.get(p.id);
+            const doc = docsAbiertos[p.srcId];
+            if (!doc) { p.lazy = false; return Promise.resolve(); }
+            const tarea = (async () => {
+                const page = await doc.getPage(p.srcIndex + 1);
+                const base = page.getViewport({ scale: 1 });
+                // 2x para nitidez, sin pasar de ~2400 px de ancho
+                const scale = Math.min((PAGE_W / base.width) * 2, 2400 / base.width);
+                const viewport = page.getViewport({ scale });
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(viewport.width);
+                canvas.height = Math.round(viewport.height);
+                await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+                if (!p.thumb) {
+                    const thumb = document.createElement('canvas');
+                    thumb.width = 64; thumb.height = Math.round(64 * canvas.height / canvas.width);
+                    thumb.getContext('2d').drawImage(canvas, 0, 0, thumb.width, thumb.height);
+                    p.thumb = thumb.toDataURL('image/jpeg', 0.7);
+                }
+                if (p.sinTexto) { p.textItems = await extractTextLines(page, PAGE_W / base.width); p.sinTexto = false; p.paragraphs = null; }
+                p.bgImage = canvas.toDataURL('image/jpeg', 0.85);
+                canvas.width = canvas.height = 0;
+                page.cleanup();
+                p.lazy = false;
+                dibujadas.push(p);
+                // Se libera la imagen de las páginas lejanas (se vuelven a dibujar si se abren)
+                while (dibujadas.length > MAX_DIBUJADAS) {
+                    const vieja = dibujadas.shift();
+                    if (vieja === pdfPages[currentPageIndex] || vieja.raster || !docsAbiertos[vieja.srcId]) continue;
+                    vieja.bgImage = PAGINA_VACIA; vieja.lazy = true;
+                }
+            })().finally(() => enCurso.delete(p.id));
+            enCurso.set(p.id, tarea);
+            return tarea;
+        }
+        window.cargarPagina = cargarPagina;
+
+        // Miniatura y texto de una página sin guardar su imagen grande (segundo plano)
+        async function prepararEnFondo(p) {
+            const doc = docsAbiertos[p.srcId];
+            if (!doc || (p.thumb && !p.sinTexto)) return;
+            const page = await doc.getPage(p.srcIndex + 1);
+            const base = page.getViewport({ scale: 1 });
+            if (!p.thumb) {
+                const vp = page.getViewport({ scale: 96 / base.width });
+                const c = document.createElement('canvas');
+                c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+                await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+                p.thumb = c.toDataURL('image/jpeg', 0.6);
+            }
+            if (p.sinTexto) { p.textItems = await extractTextLines(page, PAGE_W / base.width); p.sinTexto = false; }
+            page.cleanup();
+        }
+        window.prepararEnFondo = prepararEnFondo;
+        let fondoActivo = false;
+        async function trabajoDeFondo() {
+            if (fondoActivo) return;
+            fondoActivo = true;
+            try {
+                let hechas = 0;
+                for (const p of pdfPages) {
+                    if (!(p.lazy && (!p.thumb || p.sinTexto))) continue;
+                    try { await prepararEnFondo(p); } catch (e) { /* página dañada: se intenta al abrirla */ }
+                    if (++hechas % 15 === 0) { try { renderThumbnails(); } catch (e) { /* nada */ } }
+                    await new Promise(r => setTimeout(r, 0));
+                }
+                if (hechas) try { renderThumbnails(); } catch (e) { /* nada */ }
+            } finally { fondoActivo = false; }
         }
 
         // Agrupa los fragmentos de texto de PDF.js en líneas editables (coordenadas del editor)
