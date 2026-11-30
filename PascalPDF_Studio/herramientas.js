@@ -683,6 +683,7 @@
 
     // ------------------------------------------------------------------ 12. OCR
     async function runOCR() {
+        if (window.prepararEnFondo) { setBusy('Revisando las páginas…'); for (const p of pdfPages) if (p.lazy && p.sinTexto) await prepararEnFondo(p); setBusy(null); }
         const targets = pdfPages.map((p, i) => ({ p, i })).filter(({ p }) => p.bgImage && !(p.textItems || []).some(t => !t.ocr) && !p.ocrWords);
         if (!targets.length) {
             return showToast(pdfPages.some(p => p.bgImage) ? 'Las páginas ya tienen texto; no hace falta OCR.' : 'Abre primero un PDF escaneado o convierte imágenes a PDF.', 'amber');
@@ -696,6 +697,7 @@
             try {
                 for (const [n, { p, i }] of targets.entries()) {
                     setBusy(`Reconociendo texto en la página ${i + 1} (${n + 1} de ${targets.length})…`);
+                    if (p.lazy && window.cargarPagina) await cargarPagina(p);
                     const img = await new Promise(r => { const im = new Image(); im.onload = () => r(im); im.src = p.bgImage; });
                     const { data } = await worker.recognize(p.bgImage);
                     const f = PAGE_W / img.naturalWidth;
