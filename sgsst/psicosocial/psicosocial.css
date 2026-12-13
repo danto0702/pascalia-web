@@ -1,0 +1,48 @@
+/* Cuestionarios psicosociales (trabajador en móvil y sesión asistida). Objetivos táctiles >= 48px, texto base 1.0625rem. */
+body.ps { font-size: 1.0625rem; background: var(--fondo); }
+.ps-top { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 2px solid var(--texto); padding: .6rem 1rem; padding-top: max(.6rem, env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.ps-marca .logo { font-size: 1.0625rem; } .ps-marca .peq { margin-top: .1rem; }
+.ps-tiempo { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.125rem; border: 2px solid var(--texto); border-radius: 999px; padding: .25rem .8rem; background: #fff; }
+.ps-tiempo.ps-poco, .ps-poco { color: var(--crit); border-color: var(--crit); }
+.ps-main { padding: 1rem 1rem 9rem; max-width: 640px; margin: 0 auto; outline: none; display: grid; gap: 1rem; align-content: start; }
+.ps-main h1 { font-size: 1.5rem; } .ps-main h2 { font-size: 1.1875rem; } .ps-main h1:focus, .ps-main h2:focus { outline: none; }
+.ps-main p { margin: 0; }
+.ps-bloque { font-size: 1.25rem; line-height: 1.35; font-weight: 600; }
+.ps-prog { display: grid; gap: .35rem; font-size: .9375rem; font-weight: 600; }
+.ps-prog-fila { display: flex; justify-content: space-between; gap: 1rem; }
+.ps-prog .barra { height: .75rem; background: #E2DED3; }
+.ps-pie { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: #fff; border-top: 2px solid var(--texto); padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom)); display: flex; gap: .6rem; justify-content: center; flex-wrap: wrap; }
+.ps-pie .btn { flex: 1 1 8rem; max-width: 240px; }
+.ps .btn { min-height: 3rem; font-size: 1.0625rem; border: 2px solid var(--texto); border-radius: 12px; background: #fff; }
+.ps .btn:hover { background: #F6F2E7; }
+.ps .btn-primario { border-radius: 999px; background: var(--amarillo); }
+.ps .btn-primario:hover { background: var(--amarillo-h); }
+.ps .btn:disabled { background: #EFEBDF; border-color: #BDB7A6; color: #55514B; }
+.ps .btn-grande { min-height: 3.25rem; font-size: 1.0625rem; }
+.ps input, .ps select, .ps textarea { min-height: 3rem; font-size: 1.0625rem; border: 2px solid #55514B; }
+.ps input[type="checkbox"] { min-height: 0; width: 1.5rem; height: 1.5rem; }
+.ps .campo > label { font-size: 1.0625rem; }
+.ps .check { font-size: 1.0625rem; align-items: flex-start; gap: .7rem; }
+.ps-form { display: grid; gap: 1rem; }
+.ps-texto h2 { margin-bottom: .6rem; }
+.ps-lista { margin: 0; padding-left: 1.25rem; display: grid; gap: .55rem; } .ps-lista li { padding-left: .15rem; }
+.ps-preguntas { list-style: none; margin: .75rem 0 0; padding: 0; display: grid; gap: 1rem; }
+.ps-preg fieldset { border: 2px solid var(--linea); border-radius: 14px; padding: .9rem; background: #fff; display: grid; gap: .8rem; }
+.ps-preg legend { float: left; width: 100%; padding: 0; margin: 0 0 .1rem; font-size: 1.125rem; font-weight: 600; line-height: 1.4; } .ps-preg legend + * { clear: both; }
+.ps-num { color: var(--sec); font-variant-numeric: tabular-nums; }
+.ps-opciones { display: grid; gap: .5rem; }
+.ps-op { font: inherit; font-size: 1.0625rem; font-weight: 500; min-height: 3.25rem; padding: .5rem .9rem; border: 2px solid #55514B; border-radius: 12px; background: #fff; color: var(--texto); cursor: pointer; display: flex; align-items: center; gap: .6rem; text-align: left; transition: background var(--dur); }
+.ps-op:hover { background: #F6F2E7; }
+.ps-op[aria-pressed="true"] { background: var(--amarillo); border-color: var(--texto); font-weight: 700; }
+.ps-op:focus-visible { outline: 3px solid var(--texto); outline-offset: 2px; }
+.ps-opciones.dos { grid-template-columns: 1fr 1fr; }
+.ps-leer { display: flex; align-items: center; gap: .5rem; font-size: .9375rem; color: var(--info); background: var(--info-f); padding: .5rem .75rem; border-radius: 10px; }
+.ps-nr { justify-self: start; font-size: .9375rem; min-height: 2.5rem; }
+@media (min-width: 640px) { .ps-opciones:not(.dos) { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } .ps-op { justify-content: center; text-align: center; flex-direction: column; gap: .2rem; } }
+@media (min-width: 900px) { .ps-main { max-width: 760px; } }
+
+/* Sesión asistida dentro de la app del líder/psicólogo */
+.ps-embebido { border: 1px solid var(--linea); border-radius: var(--r-p); background: var(--fondo); overflow: hidden; }
+.ps-embebido .ps-top { position: static; }
+.ps-embebido .ps-main { padding-bottom: 1.5rem; max-width: 760px; }
+.ps-embebido .ps-pie { position: sticky; border-top: 2px solid var(--texto); }
