@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /panel/
+Disallow: /sgsst/
 
 Sitemap: https://pascalia.lat/sitemap.xml

@@ -1,0 +1,337 @@
+// Núcleo: sesión, empresa activa, rol, router por hash, utilidades de datos y errores.
+(function () {
+  "use strict";
+  var CFG = window.SGSST_CONFIG;
+  var App = window.App = { vistas: {}, orden: [], st: { user: null, admin: false, empresas: [], miembros: [], empresa: null, rol: null, listo: false } };
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  App.$ = $; App.$$ = $$;
+
+  // ---------- utilidades ----------
+  var esc = App.esc = function (t) {
+    return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
+  };
+  App.fmtNum = function (n, d) { return n == null || n === "" || isNaN(n) ? "—" : new Intl.NumberFormat("es-CO", { maximumFractionDigits: d == null ? 2 : d }).format(n); };
+  App.hoy = function () { return new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }); };
+  App.fecha = function (d) {
+    if (!d) return "—";
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d));
+    var dt = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(d);
+    if (isNaN(dt)) return esc(d);
+    return dt.toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" });
+  };
+  App.fechaHora = function (d) { return d ? new Date(d).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" }) : "—"; };
+  App.dias = function (d) {
+    if (!d) return null; var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d); if (!m) return null;
+    var h = App.hoy().split("-");
+    return Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(+h[0], +h[1] - 1, +h[2])) / 864e5);
+  };
+  App.icono = function (n, cls) { return '<svg class="i ' + (cls || "") + '" aria-hidden="true" focusable="false"><use href="iconos.svg#i-' + n + '"/></svg>'; };
+  var NOMBRES_SEM = { vencido: "Vencido", critico: "Crítico", proximo: "Próximo", vigente: "Vigente", sin: "Sin fecha" };
+  var CLASE_SEM = { vencido: "c-crit", critico: "c-crit", proximo: "c-prox", vigente: "c-ok", sin: "c-neutro" };
+  var ICONO_SEM = { vencido: "x", critico: "alert", proximo: "clock", vigente: "check", sin: "info" };
+  App.chipSem = function (s, texto) { s = NOMBRES_SEM[s] ? s : "sin"; return '<span class="chip ' + CLASE_SEM[s] + '">' + App.icono(ICONO_SEM[s]) + esc(texto || NOMBRES_SEM[s]) + "</span>"; };
+  // Semáforo de una fecha de vencimiento (umbrales de la interfaz: vencido <0 d, crítico ≤15 d, próximo ≤30 d).
+  App.semDe = function (fecha) { var d = App.dias(fecha); if (d == null) return "sin"; return d < 0 ? "vencido" : d <= 15 ? "critico" : d <= 30 ? "proximo" : "vigente"; };
+  App.chipFecha = function (fecha) { var s = App.semDe(fecha); return s === "sin" ? '<span class="sec">—</span>' : App.chipSem(s, App.fecha(fecha)); };
+  App.chip = function (clase, texto, ic) { return '<span class="chip ' + clase + '">' + (ic ? App.icono(ic) : "") + esc(texto) + "</span>"; };
+  App.skeleton = function (n, alto) { var s = '<div class="sk' + (alto ? " alto" : "") + '" role="status" aria-label="Cargando"><span class="solo-lectores">Cargando…</span>'; for (var i = 0; i < (n || 4); i++) s += "<i></i>"; return s + "</div>"; };
+  App.vacio = function (titulo, texto, acciones) { return '<div class="vacio"><h3>' + esc(titulo) + "</h3><p>" + esc(texto) + "</p>" + (acciones ? '<div class="acciones">' + acciones + "</div>" : "") + "</div>"; };
+  App.alerta = function (tipo, titulo, texto, extra) { return '<div class="alerta ' + tipo + '" role="' + (tipo === "crit" ? "alert" : "status") + '">' + App.icono(tipo === "ok" ? "check" : tipo === "info" ? "info" : "alert") + "<div><strong>" + esc(titulo) + "</strong>" + (texto ? esc(texto) : "") + (extra || "") + "</div></div>"; };
+  App.barra = function (v, total, etq) { var p = total ? Math.round(v * 100 / total) : 0; return '<div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p + '" aria-label="' + esc(etq || "Avance") + '"><span style="width:' + p + '%"></span></div>'; };
+
+  App.toast = function (msg, error) {
+    var c = $("#toasts"); if (!c) return;
+    var t = document.createElement("div"); t.className = "toast" + (error ? " error" : ""); t.textContent = msg; c.appendChild(t);
+    setTimeout(function () { t.remove(); }, error ? 7000 : 3800);
+  };
+
+  // ---------- errores ----------
+  App.msgError = function (e) {
+    var m = String((e && (e.message || e.error_description)) || e || ""), c = e && (e.code || e.status);
+    if (/failed to fetch|networkerror|load failed|network request/i.test(m)) return "No hay conexión con el servidor. Revisa tu internet y vuelve a intentar.";
+    if (c === "42501" || /row-level security|permission denied/i.test(m)) return "Tu rol no tiene permiso para esta acción. Si crees que es un error, pídele al líder del PESV que revise tu rol.";
+    if (c === "PGRST301" || /jwt/i.test(m)) return "Tu sesión venció. Vuelve a ingresar para continuar.";
+    if (c === "23505") return "Ya existe un registro con esos datos (por ejemplo, la misma placa).";
+    if (c === "23503") return "El registro depende de otro que no existe o está en uso. Revisa los datos relacionados.";
+    if (c === "23502") return "Falta un dato obligatorio: " + (/column "([^"]+)"/.exec(m) || [0, "revisa el formulario"])[1] + ".";
+    if (c === "23514" || c === "22P02" || c === "22007") return "Un dato no tiene el formato esperado. Revisa fechas y números.";
+    if (c === "PGRST205" || c === "42P01" || c === "PGRST202" || /schema cache|does not exist/i.test(m)) return "Esta sección aún no está disponible en la base de datos (" + m + "). Avisa a PascalIA.";
+    if (c === "42703" || /column .* does not exist/i.test(m)) return "La base de datos no tiene un campo que esta pantalla espera (" + m + "). Avisa a PascalIA.";
+    return m || "Ocurrió un error inesperado.";
+  };
+  App.q = async function (p) { var r = await p; if (r && r.error) { var e = new Error(App.msgError(r.error)); e.original = r.error; throw e; } return r ? r.data : null; };
+  App.errorPanel = function (el, e, reintentar) {
+    el.innerHTML = '<div class="alerta crit" role="alert">' + App.icono("alert") + "<div><strong>No pudimos cargar esta sección</strong>" + esc(e && e.message ? e.message : e) +
+      '<div><button class="btn btn-peq" type="button" data-reint>' + App.icono("refresh") + " Reintentar</button></div></div></div>";
+    var b = $("[data-reint]", el); if (b && reintentar) b.addEventListener("click", reintentar);
+  };
+
+  // ---------- diálogo y formularios ----------
+  App.modal = function (o) {
+    var d = document.createElement("dialog"); var id = "dlg" + Math.random().toString(36).slice(2, 8);
+    d.setAttribute("aria-labelledby", id);
+    d.innerHTML = '<div class="dlg-cab"><h2 id="' + id + '">' + esc(o.titulo) + '</h2><button class="btn btn-lig btn-peq" type="button" data-cerrar aria-label="Cerrar">' + App.icono("x") + "</button></div>" +
+      "<form method=\"dialog\" novalidate><div class=\"dlg-cuerpo\">" + o.cuerpo + '</div><div class="dlg-pie"><button class="btn" type="button" data-cerrar>' + esc(o.cancelar || "Cancelar") + "</button>" +
+      (o.guardar === false ? "" : '<button class="btn btn-primario" type="submit">' + esc(o.guardar || "Guardar") + "</button>") + "</div></form>";
+    document.body.appendChild(d);
+    $$("[data-cerrar]", d).forEach(function (b) { b.addEventListener("click", function () { d.close(); }); });
+    d.addEventListener("close", function () { d.remove(); });
+    var f = $("form", d);
+    f.addEventListener("submit", async function (ev) {
+      ev.preventDefault(); if (!o.alGuardar) return d.close();
+      var btn = $('[type="submit"]', d); if (btn) btn.disabled = true;
+      try { var ok = await o.alGuardar(f, d); if (ok !== false) d.close(); } catch (e) { mostrarErrorForm(f, e.message || String(e)); }
+      if (btn) btn.disabled = false;
+    });
+    d.showModal(); if (o.alAbrir) o.alAbrir(d, f);
+    var primero = $("input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)", d); if (primero) primero.focus();
+    return d;
+  };
+  function mostrarErrorForm(f, msg) {
+    var e = $(".err-form", f); if (!e) { e = document.createElement("div"); e.className = "alerta crit err-form"; e.setAttribute("role", "alert"); (f.querySelector(".dlg-cuerpo") || f).prepend(e); }
+    e.innerHTML = App.icono("alert") + "<div>" + esc(msg) + "</div>"; e.scrollIntoView({ block: "nearest" });
+  }
+  App.errorForm = mostrarErrorForm;
+  App.confirmar = function (titulo, texto, boton) {
+    return new Promise(function (res) {
+      var hecho = false;
+      var d = App.modal({ titulo: titulo, cuerpo: "<p>" + esc(texto) + "</p>", guardar: boton || "Confirmar", alGuardar: function () { hecho = true; } });
+      d.addEventListener("close", function () { res(hecho); });
+    });
+  };
+  // opts: id, etq, tipo (text|number|date|time|email|tel|select|textarea|checkbox), valor, opciones [[v,l]], req, ayuda, ancho, attrs
+  App.campo = function (o) {
+    var nm = o.nombre || o.id, id = "c-" + o.id, v = o.valor == null ? "" : o.valor, a = (o.req ? " required" : "") + (o.dis ? " disabled" : "") + (o.attrs ? " " + o.attrs : "") + (o.ayuda ? ' aria-describedby="' + id + '-ay"' : "");
+    var cls = "campo" + (o.ancho ? " ancho" : ""), ay = o.ayuda ? '<span class="ayuda" id="' + id + '-ay">' + esc(o.ayuda) + "</span>" : "";
+    if (o.tipo === "checkbox") return '<div class="' + cls + '"><label class="check"><input type="checkbox" id="' + id + '" name="' + nm + '"' + (v ? " checked" : "") + a + "> " + esc(o.etq) + "</label>" + ay + "</div>";
+    var ctl;
+    if (o.tipo === "select") ctl = '<select id="' + id + '" name="' + nm + '"' + a + ">" + (o.sinVacio ? "" : '<option value="">' + esc(o.vacio || "Selecciona…") + "</option>") + (o.opciones || []).map(function (x) { return '<option value="' + esc(x[0]) + '"' + (String(x[0]) === String(v) ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("") + "</select>";
+    else if (o.tipo === "textarea") ctl = '<textarea id="' + id + '" name="' + nm + '" rows="3"' + a + ">" + esc(v) + "</textarea>";
+    else ctl = '<input id="' + id + '" name="' + nm + '" type="' + (o.tipo || "text") + '" value="' + esc(v) + '"' + a + (o.tipo === "number" && !/step=/.test(o.attrs || "") ? ' step="any"' : "") + ">";
+    return '<div class="' + cls + '"><label for="' + id + '">' + esc(o.etq) + (o.req ? ' <span class="sec" aria-hidden="true">*</span>' : "") + "</label>" + ctl + ay + "</div>";
+  };
+  App.leer = function (form) {
+    var o = {};
+    $$("input[name], select[name], textarea[name]", form).forEach(function (el) {
+      if (el.disabled) return;
+      if (el.type === "checkbox") o[el.name] = el.checked;
+      else if (el.type === "radio") { if (el.checked) o[el.name] = el.value; }
+      else if (el.type === "number") o[el.name] = el.value === "" ? null : Number(el.value);
+      else o[el.name] = el.value.trim() === "" ? null : el.value.trim();
+    });
+    return o;
+  };
+  App.validar = function (form) {
+    var malo = null;
+    $$("input, select, textarea", form).forEach(function (el) { var ok = el.checkValidity(); el.setAttribute("aria-invalid", ok ? "false" : "true"); if (!ok && !malo) malo = el; });
+    if (malo) { malo.focus(); mostrarErrorForm(form, "Revisa el campo «" + ((form.querySelector('label[for="' + malo.id + '"]') || {}).textContent || malo.name).replace(/\s*\*$/, "").trim() + "»: " + (malo.validity.valueMissing ? "es obligatorio" : malo.validity.typeMismatch ? "no tiene un formato válido" : malo.validity.rangeUnderflow || malo.validity.rangeOverflow ? "está fuera del rango permitido" : "el valor no es válido") + "."); return false; }
+    return true;
+  };
+  App.descargar = function (nombre, texto, tipo) { var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([texto], { type: tipo || "text/plain;charset=utf-8" })); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 500); };
+  App.parseCSV = function (txt) {
+    txt = txt.replace(/^﻿/, ""); var l1 = txt.split(/\r?\n/)[0] || ""; var sep = (l1.match(/;/g) || []).length > (l1.match(/,/g) || []).length ? ";" : ",";
+    var filas = [], f = [], c = "", q = false;
+    for (var i = 0; i < txt.length; i++) {
+      var ch = txt[i];
+      if (q) { if (ch === '"') { if (txt[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += ch; }
+      else if (ch === '"') q = true; else if (ch === sep) { f.push(c); c = ""; }
+      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && txt[i + 1] === "\n") i++; f.push(c); c = ""; if (f.some(function (x) { return x.trim(); })) filas.push(f); f = []; }
+      else c += ch;
+    }
+    f.push(c); if (f.some(function (x) { return x.trim(); })) filas.push(f);
+    return filas;
+  };
+  // JSON canónico (claves ordenadas): jsonb de Postgres no conserva el orden, el hash debe ser estable.
+  App.canonico = function canon(v) {
+    if (Array.isArray(v)) return "[" + v.map(canon).join(",") + "]";
+    if (v && typeof v === "object") return "{" + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ":" + canon(v[k]); }).join(",") + "}";
+    return JSON.stringify(v === undefined ? null : v);
+  };
+  App.sha256 = async function (txt) { var b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt)); return Array.prototype.map.call(new Uint8Array(b), function (x) { return x.toString(16).padStart(2, "0"); }).join(""); };
+
+  // ---------- datos comunes ----------
+  var FASES = [["P", "Planear"], ["H", "Hacer"], ["V", "Verificar"], ["A", "Actuar"]];
+  App.FASES = FASES;
+  App.faseClave = function (f) { var c = String(f || "").trim().charAt(0).toUpperCase(); return "PHVA".indexOf(c) >= 0 ? c : "P"; };
+  App.NIVELES = { basico: "Básico", estandar: "Estándar", avanzado: "Avanzado" };
+  App.nombreNivel = function (n) { return App.NIVELES[n] || "No obligado"; };
+  App.ESTADOS_PASO = [["pendiente", "Pendiente"], ["en_curso", "En curso"], ["cumplido", "Cumplido"], ["no_aplica", "No aplica"]];
+  App.chipEstadoPaso = function (e) { return e === "cumplido" ? App.chip("c-ok", "Cumplido", "check") : e === "en_curso" ? App.chip("c-info", "En curso", "clock") : e === "no_aplica" ? App.chip("c-neutro", "No aplica", "ban") : App.chip("c-prox", "Pendiente", "clock"); };
+  App.cargarPasos = async function () {
+    var e = App.st.empresa, sb = App.sb;
+    var r = await Promise.all([App.q(sb.from("sgsst_pasos_catalogo").select("*").order("numero")), App.q(sb.from("sgsst_pasos_empresa").select("*").eq("empresa_id", e.id))]);
+    var mapa = {}; (r[1] || []).forEach(function (x) { mapa[x.paso] = x; });
+    var items = (r[0] || []).map(function (c) {
+      var fila = mapa[c.numero] || null, aplica = !!(e.nivel_pesv && c["aplica_" + e.nivel_pesv]);
+      return { numero: c.numero, nombre: c.nombre, fase: App.faseClave(c.fase), desc: c.descripcion, aplica: aplica, fila: fila, estado: !aplica ? "no_aplica" : (fila && fila.estado) || "pendiente" };
+    });
+    return items;
+  };
+  App.tieneRol = function (r) { return (App.st.roles || []).indexOf(r) >= 0; };
+  var TIPOS_V = { automovil: "Automóvil", camioneta: "Camioneta", campero: "Campero", motocicleta: "Motocicleta", bus: "Bus", buseta: "Buseta", microbus: "Microbús", camion: "Camión", ambulancia: "Ambulancia", bicicleta: "Bicicleta", otro: "Otro" };
+  App.tipoVehiculo = function (t) { return TIPOS_V[t] || t || ""; };
+  App.puedeEscribir = function () { return App.st.admin || App.tieneRol("lider"); };
+  App.esLider = App.puedeEscribir;
+  App.puedeFirmar = function () { return App.tieneRol("especialista_sst") || App.tieneRol("psicologo"); };
+  App.empresaId = function () { return App.st.empresa && App.st.empresa.id; };
+
+  // ---------- registro de vistas y router ----------
+  App.registrar = function (id, def) { def.id = id; App.vistas[id] = def; if (def.icono) App.orden.push(id); };
+  var NAV = [["inicio", "Inicio", "home"], ["plan", "Plan PESV · 24 pasos", "plan"], ["plan-anual", "Plan anual", "calendar"], ["diagnostico", "Diagnóstico", "diag"], ["vehiculos", "Vehículos", "car"], ["conductores", "Conductores", "id"], ["inspecciones", "Inspecciones", "inspect"], ["mantenimiento", "Mantenimiento", "wrench"], ["kilometraje", "Kilometraje mensual", "gauge"], ["capacitacion", "Capacitación", "book"], ["siniestros", "Siniestros", "alert"], ["riesgos", "Riesgos viales", "risk"], ["indicadores", "Indicadores", "chart"], ["informes", "Informes", "file"], ["configuracion", "Configuración", "settings"]];
+  var NAV_INF = ["inicio", "plan", "vehiculos", "inspecciones"];
+  // Grupo propio del módulo psicosocial (después de los ítems del PESV). Convivencia solo se muestra a miembros del comité.
+  var NAV_PSICO = [["psicosocial", "Psicosocial", "users"], ["convivencia", "Convivencia laboral", "lock"]];
+  var NOMBRE_NAV = {}; NAV.concat(NAV_PSICO).forEach(function (n) { NOMBRE_NAV[n[0]] = n[1]; });
+  var ROLES_PSICO = ["lider", "gerente", "psicologo", "especialista_sst", "auditor"];
+  App.puedeVerPsico = function () { return App.st.admin || ROLES_PSICO.some(function (r) { return App.tieneRol(r); }); };
+  App.ajustarNav = function () {
+    var a = $('.lateral a[data-v="psicosocial"]'), c = $('.lateral a[data-v="convivencia"]');
+    if (a) { a.parentNode.hidden = !App.puedeVerPsico(); var sep = $(".lateral .nav-sep"); if (sep) sep.hidden = !App.puedeVerPsico(); }
+    if (c) c.parentNode.hidden = !App.st.convivencia;
+  };
+  App.ruta = function () { var p = location.hash.replace(/^#\/?/, "").split("?")[0].split("/"); return { id: p[0] || "inicio", args: p.slice(1) }; };
+  App.ir = function (h) { location.hash = h; };
+  var token = 0;
+  async function enrutar(primera) {
+    if (!App.st.listo) return;
+    var r = App.ruta(), v = App.vistas[r.id];
+    if (!v) { r = { id: "inicio", args: [] }; v = App.vistas.inicio; }
+    var navId = r.id.replace(/^(convivencia).*/, "$1");
+    if (!App.st.empresa && r.id !== "empresa-nueva") { if (App.st.admin) { if (location.hash !== "#/empresa-nueva") return App.ir("#/empresa-nueva"); r = { id: "empresa-nueva", args: [] }; v = App.vistas["empresa-nueva"]; } }
+    var rolSolo = !App.st.admin && (App.st.rol === "conductor" || App.st.rol === "trabajador");
+    $$(".lateral a, .nav-inf a").forEach(function (a) { if (a.dataset.v === navId) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    $(".lateral").classList.remove("abierta"); var bm = $(".btn-menu"); if (bm) bm.setAttribute("aria-expanded", "false");
+    var main = $("#contenido"), cont = document.createElement("div"); main.replaceChildren(cont);
+    var mi = ++token;
+    document.title = (NOMBRE_NAV[r.id] || v.titulo || "Integral SGSST") + " · Integral SGSST";
+    if (rolSolo) { cont.innerHTML = '<div class="cab"><h1>Esta es la app para líderes</h1></div><div class="panel">' + App.vacio("Tu rol es " + App.st.rol, "Para hacer tu inspección diaria usa la app del conductor: abre el vehículo, responde la lista de chequeo y firma.", '<a class="btn btn-primario" href="conductor/">Abrir app del conductor</a>') + "</div>"; return; }
+    cont.innerHTML = App.skeleton(5);
+    try { await v.render(cont, r.args); }
+    catch (e) { if (mi !== token) return; console.error(e); App.errorPanel(cont, e, function () { enrutar(); }); }
+    if (mi === token && primera !== true) main.focus({ preventScroll: true });
+  }
+  App.recargar = function () { enrutar(true); };
+  window.addEventListener("hashchange", function () {
+    if (/^#\/demo-nivel/.test(location.hash) !== !!App.demo) return location.reload();
+    if (!App.demo) enrutar();
+  });
+
+  // ---------- shell y sesión ----------
+  function shell() {
+    var nav = NAV.map(function (n) { return '<li><a href="#/' + n[0] + '" data-v="' + n[0] + '">' + App.icono(n[2]) + "<span>" + esc(n[1]) + "</span></a></li>"; }).join("") +
+      '<li class="nav-sep" role="presentation" hidden></li>' + NAV_PSICO.map(function (n) { return '<li hidden><a href="#/' + n[0] + '" data-v="' + n[0] + '">' + App.icono(n[2]) + "<span>" + esc(n[1]) + "</span></a></li>"; }).join("");
+    var inf = NAV_INF.map(function (id) { var n = NAV.filter(function (x) { return x[0] === id; })[0]; return '<a href="#/' + id + '" data-v="' + id + '">' + App.icono(n[2]) + "<span>" + esc(n[1].split(" ")[0]) + "</span></a>"; }).join("");
+    $("#app").innerHTML = '<header class="top"><button class="btn btn-lig btn-menu" type="button" aria-label="Menú" aria-expanded="false" aria-controls="lateral">' + App.icono("menu") + '</button>' +
+      '<a class="logo" href="#/inicio">Integral SGSST <small>by PascalIA</small></a>' +
+      '<div class="sel-empresa"><label for="sel-empresa" class="solo-lectores">Empresa activa</label><select id="sel-empresa"></select></div>' +
+      '<div class="usuario"><span id="u-correo"></span><button class="btn btn-lig btn-peq" type="button" id="b-salir">' + App.icono("logout") + '<span class="solo-lectores">Cerrar sesión</span></button></div></header>' +
+      '<nav class="lateral" id="lateral" aria-label="Secciones"><ul>' + nav + "</ul></nav>" +
+      '<main class="principal" id="contenido" tabindex="-1"></main>' +
+      '<nav class="nav-inf" aria-label="Accesos rápidos">' + inf + '<button type="button" id="b-mas" aria-expanded="false" aria-controls="lateral">' + App.icono("more") + "<span>Más</span></button></nav>";
+    $("#u-correo").textContent = App.st.user.email || "";
+    function alternar() { var l = $("#lateral"), ab = l.classList.toggle("abierta"); $(".btn-menu").setAttribute("aria-expanded", ab); $("#b-mas").setAttribute("aria-expanded", ab); }
+    $(".btn-menu").addEventListener("click", alternar); $("#b-mas").addEventListener("click", alternar);
+    $("#b-salir").addEventListener("click", async function () { await App.sb.auth.signOut(); location.hash = ""; location.reload(); });
+    $("#sel-empresa").addEventListener("change", function (ev) {
+      if (ev.target.value === "__nueva") { ev.target.value = App.empresaId() || ""; return App.ir("#/empresa-nueva"); }
+      activarEmpresa(ev.target.value); enrutar(true);
+    });
+  }
+  function pintarSelector() {
+    var s = $("#sel-empresa"), st = App.st; if (!s) return;
+    s.innerHTML = st.empresas.map(function (e) { return '<option value="' + esc(e.id) + '"' + (st.empresa && e.id === st.empresa.id ? " selected" : "") + ">" + esc(e.razon_social) + "</option>"; }).join("") + (st.admin ? '<option value="__nueva">+ Nueva empresa…</option>' : "");
+    if (!st.empresas.length) s.innerHTML = '<option value="">Sin empresas</option>' + (st.admin ? '<option value="__nueva">+ Nueva empresa…</option>' : "");
+  }
+  function activarEmpresa(id) {
+    var st = App.st; st.empresa = st.empresas.filter(function (e) { return e.id === id; })[0] || st.empresas[0] || null;
+    if (st.empresa) { try { localStorage.setItem("sgsst_empresa", st.empresa.id); } catch (_) {} }
+    var roles = st.empresa ? st.miembros.filter(function (x) { return x.empresa_id === st.empresa.id; }).map(function (x) { return x.rol; }) : [];
+    st.roles = roles;
+    var prio = ["lider", "especialista_sst", "psicologo", "gerente", "auditor", "conductor", "trabajador"];
+    st.rol = prio.filter(function (r) { return roles.indexOf(r) >= 0; })[0] || (st.admin ? "lider" : null);
+    document.body.dataset.rol = st.rol || "";
+    st.convivencia = false; if (App.ajustarNav) App.ajustarNav();
+    if (App.verificarConvivencia && st.empresa) App.verificarConvivencia();
+  }
+  App.refrescarEmpresa = async function () {
+    var e = await App.q(App.sb.from("sgsst_empresas").select("*").eq("id", App.empresaId()).single());
+    var i = App.st.empresas.findIndex(function (x) { return x.id === e.id; }); if (i >= 0) App.st.empresas[i] = e; else App.st.empresas.push(e);
+    App.st.empresa = e; pintarSelector(); return e;
+  };
+  App.agregarEmpresa = function (e) { App.st.empresas.push(e); activarEmpresa(e.id); pintarSelector(); };
+
+  function pantalla(html) { $("#app").innerHTML = html; }
+  function sinVinculo() {
+    pantalla('<main class="login-pag" id="contenido"><div class="login-caja panel"><div class="logo">Integral SGSST <small>by PascalIA</small></div><h1>Tu cuenta aún no está vinculada a una empresa</h1><p class="sec">Ingresaste como <strong>' + esc(App.st.user.email) + '</strong>, pero todavía no hay una empresa asociada a este correo. Pídele al líder del PESV de tu empresa que te agregue, o escríbenos a <a href="mailto:' + esc(CFG.CONTACTO) + '">' + esc(CFG.CONTACTO) + '</a> y lo resolvemos.</p><div class="acciones"><button class="btn" type="button" id="b-salir2">' + App.icono("logout") + " Cerrar sesión</button></div></div></main>");
+    $("#b-salir2").addEventListener("click", async function () { await App.sb.auth.signOut(); location.reload(); });
+  }
+  function login(msg) {
+    pantalla('<main class="login-pag" id="contenido"><form class="login-caja panel" id="f-login" novalidate><div class="logo">Integral SGSST <small>by PascalIA</small></div><h1>Ingresa a tu cuenta</h1><p class="sec">Plan del PESV, flota e inspecciones de tu empresa en un solo lugar.</p>' +
+      '<div id="l-msg" aria-live="polite">' + (msg ? App.alerta("info", msg) : "") + "</div>" +
+      App.campo({ id: "correo", etq: "Correo", tipo: "email", req: true, attrs: 'autocomplete="username"' }) + App.campo({ id: "clave", etq: "Contraseña", tipo: "password", req: true, attrs: 'autocomplete="current-password"' }) +
+      '<button class="btn btn-primario" type="submit">Ingresar</button><button class="linkbtn" type="button" id="b-olvide">¿Olvidaste tu contraseña?</button>' +
+      '<p class="peq sec" style="margin:0">¿Pruebas el cálculo de nivel sin cuenta? <a href="#/demo-nivel">Abre el asistente de nivel</a>.</p></form></main>');
+    var f = $("#f-login"), m = $("#l-msg");
+    function aviso(t, tipo) { m.innerHTML = App.alerta(tipo, t); }
+    f.addEventListener("submit", async function (ev) {
+      ev.preventDefault(); var correo = $("#c-correo").value.trim(), clave = $("#c-clave").value;
+      if (!correo || !clave) return aviso("Escribe tu correo y tu contraseña.", "crit");
+      var b = $('[type="submit"]', f); b.disabled = true; b.textContent = "Ingresando…";
+      try { var r = await App.sb.auth.signInWithPassword({ email: correo, password: clave }); if (r.error) throw r.error; }
+      catch (e) { aviso(/invalid login/i.test(e.message) ? "Correo o contraseña incorrectos. Revisa los datos o recupera tu contraseña." : App.msgError(e), "crit"); b.disabled = false; b.textContent = "Ingresar"; }
+    });
+    $("#b-olvide").addEventListener("click", async function () {
+      var correo = $("#c-correo").value.trim(); if (!correo) { $("#c-correo").focus(); return aviso("Escribe tu correo arriba y vuelve a pulsar «¿Olvidaste tu contraseña?».", "info"); }
+      var r = await App.sb.auth.resetPasswordForEmail(correo, { redirectTo: location.origin + location.pathname });
+      aviso(r.error ? App.msgError(r.error) : "Si el correo está registrado, te enviamos un enlace para crear una contraseña nueva.", r.error ? "crit" : "ok");
+    });
+  }
+  function nuevaClave() {
+    pantalla('<main class="login-pag" id="contenido"><form class="login-caja panel" id="f-clave" novalidate><div class="logo">Integral SGSST <small>by PascalIA</small></div><h1>Crea tu contraseña nueva</h1><div id="l-msg" aria-live="polite"></div>' +
+      App.campo({ id: "nueva", etq: "Contraseña nueva", tipo: "password", req: true, ayuda: "Mínimo 8 caracteres.", attrs: 'minlength="8" autocomplete="new-password"' }) + '<button class="btn btn-primario" type="submit">Guardar contraseña</button></form></main>');
+    $("#f-clave").addEventListener("submit", async function (ev) {
+      ev.preventDefault(); var v = $("#c-nueva").value; if (v.length < 8) { $("#l-msg").innerHTML = App.alerta("crit", "La contraseña debe tener al menos 8 caracteres."); return; }
+      var r = await App.sb.auth.updateUser({ password: v });
+      if (r.error) $("#l-msg").innerHTML = App.alerta("crit", App.msgError(r.error)); else { history.replaceState(null, "", location.pathname + "#/inicio"); location.reload(); }
+    });
+  }
+
+  async function entrar(sesion) {
+    if (App.st.entrando) return; App.st.entrando = true;
+    App.st.user = sesion.user; App.st.listo = false;
+    pantalla('<div class="login-pag" id="contenido">' + App.skeleton(4) + "</div>");
+    try {
+      var admin = await App.sb.rpc("sgsst_es_admin"); App.st.admin = admin.data === true;
+      App.st.miembros = await App.q(App.sb.from("sgsst_miembros").select("empresa_id,user_id,rol,nombre,activo").eq("user_id", sesion.user.id).eq("activo", true)) || [];
+      var emps;
+      if (App.st.admin) emps = await App.q(App.sb.from("sgsst_empresas").select("*").order("razon_social"));
+      else { var ids = App.st.miembros.map(function (m) { return m.empresa_id; }); emps = ids.length ? await App.q(App.sb.from("sgsst_empresas").select("*").in("id", ids).order("razon_social")) : []; }
+      App.st.empresas = emps || [];
+    } catch (e) { console.error(e); pantalla('<main class="login-pag"><div class="login-caja panel"><h1>No pudimos cargar tu cuenta</h1>' + App.alerta("crit", "Error al consultar tus datos", e.message) + '<button class="btn" id="b-r">Reintentar</button></div></main>'); App.st.entrando = false; $("#b-r").addEventListener("click", function () { entrar(sesion); }); return; }
+    if (!App.st.admin && !App.st.empresas.length) { App.st.entrando = false; return sinVinculo(); }
+    shell();
+    var guardada = null; try { guardada = localStorage.getItem("sgsst_empresa"); } catch (_) {}
+    activarEmpresa(guardada); pintarSelector(); App.st.listo = true; App.st.entrando = false; enrutar(true);
+  }
+
+  App.iniciar = async function () {
+    if (/^#\/demo-nivel/.test(location.hash)) { App.demo = true; var v = App.vistas["empresa-nueva"]; document.body.setAttribute("data-demo", ""); pantalla('<header class="top"><a class="logo" href="#/">Integral SGSST <small>by PascalIA</small></a></header><main class="principal" id="contenido" tabindex="-1" style="margin:0 auto"></main>'); $("#app").style.display = "block"; document.title = "Asistente de nivel (demostración) · Integral SGSST"; return v.render($("#contenido"), [], { demo: true }); }
+    var recuperando = /type=recovery/.test(location.hash);
+    App.sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
+    App.sb.auth.onAuthStateChange(function (ev, ses) {
+      if (ev === "PASSWORD_RECOVERY") return nuevaClave();
+      if (ev === "SIGNED_OUT") { App.st.listo = false; App.st.entrando = false; login(); }
+      else if (ev === "SIGNED_IN" && !recuperando && (!App.st.user || App.st.user.id !== ses.user.id || !App.st.listo)) setTimeout(function () { entrar(ses); }, 0);
+    });
+    var s = await App.sb.auth.getSession();
+    if (recuperando) return nuevaClave();
+    if (s.data.session) entrar(s.data.session); else login();
+  };
+  document.addEventListener("click", function (ev) {
+    var a = ev.target.closest && ev.target.closest("a.saltar"); if (!a) return;
+    ev.preventDefault(); var m = $("#contenido"); if (m) { m.setAttribute("tabindex", "-1"); m.focus(); }
+  });
+  document.addEventListener("DOMContentLoaded", function () { setTimeout(function () { App.iniciar().catch(function (e) { console.error(e); }); }, 0); });
+  // Las vistas se cargan con "defer" antes de DOMContentLoaded.
+})();
