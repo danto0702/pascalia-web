@@ -2,6 +2,7 @@
 // Conecta la lógica (logica.ts) con Postgres, Storage y Resend. El documento siempre llega cifrado.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { type Codigo, type Deps, ErrorCliente, manejar, type Solicitud } from "./logica.ts";
+import { type DepsEquipo, type Equipo, type Firmante, manejarEquipo } from "./equipo.ts";
 import { consumirSolicitud, type Delegacion, type DepsCuenta, manejarCuenta, type Promo, type Usuario, usuarioDeToken } from "./cuenta.ts";
 
 const ORIGENES = new Set(["https://pascalia.lat", "https://www.pascalia.lat", "http://localhost:8000"]);
@@ -80,7 +81,8 @@ const deps: Deps = {
       return d.signedUrl;
     },
     async existe(ruta) {
-      const [carpeta, archivo] = ruta.split("/");
+      const i = ruta.lastIndexOf("/");
+      const carpeta = ruta.slice(0, i), archivo = ruta.slice(i + 1);
       const d = revisar(await db.storage.from(BUCKET).list(carpeta, { search: archivo }));
       return (d ?? []).some((f) => f.name === archivo);
     },
@@ -267,6 +269,30 @@ const depsCuenta: DepsCuenta = {
 deps.cuenta = (token) => consumirSolicitud(depsCuenta, token);
 deps.usuario = (token) => usuarioDeToken(depsCuenta, token);
 
+// ---------------------------------------------------------------- firma en equipo
+const EQ = "pascalpdf_equipos", EQF = "pascalpdf_equipo_firmantes";
+const depsEquipo = deps as DepsEquipo;
+depsEquipo.equipos = {
+  async insertar(e, firmantes) {
+    const equipo = revisar(await db.from(EQ).insert(e).select().single()) as Equipo;
+    const fs = revisar(await db.from(EQF).insert(firmantes.map((f) => ({ ...f, equipo_id: equipo.id }))).select().order("orden")) as Firmante[];
+    return { equipo, firmantes: fs };
+  },
+  async get(id) { return revisar(await db.from(EQ).select("*").eq("id", id).maybeSingle()) as Equipo | null; },
+  async actualizar(id, c) { revisar(await db.from(EQ).update(c).eq("id", id)); },
+  async firmantes(id) { return revisar(await db.from(EQF).select("*").eq("equipo_id", id).order("orden")) as Firmante[]; },
+  async actualizarFirmante(id, c) { revisar(await db.from(EQF).update(c).eq("id", id)); },
+  async contarDesde(correo, desde) {
+    const r = await db.from(EQ).select("id", { count: "exact", head: true }).eq("creador_correo", correo).gte("creada_en", desde.toISOString());
+    if (r.error) throw r.error;
+    return r.count ?? 0;
+  },
+  async paraLimpiar(limite) {
+    return revisar(await db.from(EQ).select("*").eq("archivos_borrados", false)
+      .or(`vence_en.lt.${new Date().toISOString()},estado.eq.cancelado`).limit(limite)) as Equipo[];
+  },
+};
+
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
   const h = { ...cors(origin), "Content-Type": "application/json; charset=utf-8" };
@@ -285,7 +311,7 @@ Deno.serve(async (req) => {
   }
   try {
     const d = JSON.parse(raw);
-    const out = (await manejarCuenta(d, depsCuenta)) ?? (await manejar(d, deps));
+    const out = (await manejarCuenta(d, depsCuenta)) ?? (await manejarEquipo(d, depsEquipo)) ?? (await manejar(d, deps));
     return new Response(JSON.stringify(out), { status: 200, headers: h });
   } catch (e) {
     if (e instanceof ErrorCliente) return new Response(JSON.stringify({ ok: false, error: e.message }), { status: e.status, headers: h });
