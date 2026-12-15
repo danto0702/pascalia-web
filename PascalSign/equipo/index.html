@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es-CO" data-sin-exigir>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firma en equipo · Pascal Sign</title>
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#1F1F1F">
+    <link rel="icon" href="/PascalSign/favicon-64.png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Inter:wght@400;500;600&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="/PascalPDF_Studio/config.js"></script>
+    <script src="/PascalPDF_Studio/cuenta.js"></script>
+    <script src="/PascalPDF_Studio/limpiafirma.js"></script>
+    <style>
+        :root {
+            --yellow: #FFC107; --yellow-hover: #FFB300; --graphite: #1F1F1F; --muted: #5C5C5C;
+            --gray: #E9E9E9; --cream: #FFF8E1; --stage: #F2EBD6; --ok: #166534; --bad: #991B1B;
+            --ease: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--stage); color: var(--graphite); font: 16px/1.6 Inter, system-ui, sans-serif; }
+        ::selection { background: #FFD54F; }
+        header { background: var(--graphite); color: #fff; padding: 12px 16px; display: flex; align-items: center; gap: 10px; }
+        header img { width: 34px; height: 34px; border-radius: 9px; }
+        header b { font: 800 16px Montserrat, sans-serif; }
+        header small { display: block; color: #ABA597; font-size: 11px; }
+        main { max-width: 760px; margin: 0 auto; padding: 20px 16px 64px; }
+        .card { background: #fff; border-radius: 20px; padding: 22px; box-shadow: inset 0 0 0 1px var(--gray), 0 10px 30px -18px rgba(74,58,18,.35); margin-bottom: 16px; animation: rise .45s var(--ease) both; }
+        @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+        h1 { font: 800 clamp(1.35rem, 4vw, 1.75rem)/1.2 Montserrat, sans-serif; margin: 0 0 6px; letter-spacing: -0.01em; }
+        h2 { font: 700 1.05rem/1.3 Montserrat, sans-serif; margin: 0 0 10px; }
+        p { margin: 0 0 10px; }
+        .muted { color: var(--muted); font-size: 14px; }
+        .meta { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; margin: 12px 0 0; }
+        .meta dt { color: var(--muted); }
+        .meta dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+        .quote { background: var(--cream); border-radius: 14px; padding: 12px 14px; font-size: 15px; margin-top: 12px; }
+        button, .btn { font: 600 15px Montserrat, sans-serif; border: 0; border-radius: 999px; padding: 13px 24px; cursor: pointer; min-height: 48px; transition: background-color .16s, transform .16s var(--ease); display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+        button:active { transform: scale(.97); }
+        .primary { background: var(--yellow); color: var(--graphite); }
+        .primary:hover { background: var(--yellow-hover); }
+        .ghost { background: transparent; color: var(--graphite); box-shadow: inset 0 0 0 1px var(--gray); }
+        .ghost:hover { background: var(--cream); }
+        .danger { background: transparent; color: var(--bad); box-shadow: inset 0 0 0 1px #FECACA; }
+        button:disabled { opacity: .55; cursor: progress; }
+        :focus-visible { outline: 2px solid var(--graphite); outline-offset: 2px; }
+        input[type=text], input[inputmode] { width: 100%; font: 16px Inter, sans-serif; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--gray); background: #fff; color: var(--graphite); caret-color: var(--yellow-hover); }
+        input:focus { outline: 2px solid var(--yellow); border-color: transparent; }
+        .code { letter-spacing: .5em; text-align: center; font-size: 22px; font-weight: 600; }
+        .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+        .row > * { flex: 1 1 200px; }
+        .pages { display: grid; gap: 14px; }
+        .page { position: relative; background: #fff; border-radius: 4px; box-shadow: 0 18px 40px -22px rgba(74,58,18,.45), inset 0 0 0 1px rgba(31,31,31,.06); overflow: hidden; }
+        .page canvas { display: block; width: 100%; height: auto; }
+        .slot { position: absolute; border: 2px dashed var(--yellow-hover); background: rgba(255,193,7,.16); border-radius: 8px; display: flex; align-items: center; justify-content: center; font: 600 12px Inter, sans-serif; color: #8A6100; text-align: center; }
+        .slot img { max-width: 100%; max-height: 100%; }
+        .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; background: var(--cream); border-radius: 999px; padding: 4px; margin-bottom: 12px; }
+        .tabs button { min-height: 40px; padding: 8px; background: transparent; font-size: 14px; }
+        .tabs button[aria-selected=true] { background: var(--yellow); }
+        .pad { position: relative; background: #fff; border-radius: 14px; box-shadow: inset 0 0 0 2px var(--yellow); }
+        .pad canvas { display: block; width: 100%; height: 160px; touch-action: none; cursor: crosshair; }
+        .pad .clear { position: absolute; top: 8px; right: 8px; min-height: 32px; padding: 4px 12px; font-size: 12px; background: var(--gray); }
+        .upload { display: block; border: 2px dashed var(--yellow-hover); border-radius: 14px; padding: 18px; text-align: center; cursor: pointer; background: #fff; font-size: 14px; }
+        .upload:hover { background: var(--cream); }
+        .upload input { display: none; }
+        .upload img { max-width: 100%; max-height: 120px; display: block; margin: 0 auto 8px; }
+        .typed { font: 600 44px Caveat, cursive; color: #1d4ed8; text-align: center; min-height: 72px; padding: 6px; background: #fff; border-radius: 14px; box-shadow: inset 0 0 0 2px var(--yellow); margin-top: 10px; }
+        label.check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; margin-top: 10px; }
+        label.check input { width: 20px; height: 20px; accent-color: var(--yellow-hover); margin-top: 2px; flex: none; }
+        details { font-size: 13px; color: var(--muted); margin-top: 10px; }
+        summary { cursor: pointer; font-weight: 600; color: var(--graphite); }
+        .badge { display: inline-block; padding: 3px 12px; border-radius: 999px; font: 600 13px Inter, sans-serif; }
+        .b-pendiente { background: var(--cream); color: #8A6100; }
+        .b-firmada { background: #DCFCE7; color: var(--ok); }
+        .b-vencida, .b-cancelada { background: #FEE2E2; color: var(--bad); }
+        .msg { padding: 12px 14px; border-radius: 14px; font-size: 14px; margin-top: 12px; }
+        .msg.error { background: #FEE2E2; color: var(--bad); }
+        .msg.ok { background: #DCFCE7; color: var(--ok); }
+        .hidden { display: none !important; }
+        .spinner { width: 46px; height: 46px; margin: 30px auto; animation: spin 1.6s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
+    
+        .tablero { position: sticky; top: 0; z-index: 5; background: #fff; border-radius: 0 0 20px 20px; box-shadow: 0 10px 30px -18px rgba(74,58,18,.45); padding: 14px 16px; margin: -20px -16px 16px; }
+        .progreso { height: 8px; background: var(--gray); border-radius: 99px; overflow: hidden; margin: 8px 0 10px; }
+        .progreso i { display: block; height: 100%; background: var(--yellow); border-radius: 99px; transition: width .6s var(--ease); }
+        .personas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 32vh; overflow: auto; }
+        .personas li { display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 6px 8px; border-radius: 12px; }
+        .personas li.yo { background: var(--cream); }
+        .personas .punto { width: 12px; height: 12px; border-radius: 99px; flex: none; }
+        .personas .estado { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+        .personas li.ok .estado { color: var(--ok); font-weight: 600; }
+        .personas li.nuevo { animation: destello 1.6s var(--ease); }
+        @keyframes destello { 0% { background: #FFE082; } 100% { background: transparent; } }
+        .casilla { position: absolute; border: 2px dashed var(--c, #FFB300); background: color-mix(in srgb, var(--c, #FFB300) 12%, transparent); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; font: 600 11px Inter, sans-serif; color: #333; text-align: center; padding: 2px; }
+        .casilla.mia { border-style: solid; border-width: 3px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent); }
+        .casilla.firmada { border-style: solid; background: rgba(255,255,255,.55); }
+        .casilla img { max-width: 100%; max-height: 70%; object-fit: contain; }
+        .casilla small { font: 500 9px/1.2 Inter, sans-serif; color: #444; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+        .en-vivo { display: inline-flex; align-items: center; gap: 6px; font: 600 12px Inter, sans-serif; color: var(--ok); }
+        .en-vivo::before { content: ""; width: 8px; height: 8px; border-radius: 99px; background: #16a34a; animation: latido 1.6s infinite; }
+        @keyframes latido { 50% { opacity: .3; } }
+        textarea { width: 100%; font: 15px Inter, sans-serif; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--gray); resize: vertical; }
+        .toast { position: fixed; left: 16px; right: 16px; bottom: 18px; margin: 0 auto; max-width: 420px; background: var(--graphite); color: #fff; border-radius: 16px; padding: 12px 16px; font-size: 14px; z-index: 20; animation: rise .35s var(--ease); }
+    </style>
+<script src="/legal.js" defer></script>
+</head>
+<body data-sin-franja-legal>
+    <header>
+        <img src="/PascalSign/icon-192.png" alt="" width="34" height="34">
+        <div><b>Pascal Sign</b><small>de PascalIA · firma en equipo</small></div>
+    </header>
+    <main id="app">
+        <div class="card" style="text-align:center"><p class="muted">Cargando el documento…</p></div>
+    </main>
+<script src="equipo.js"></script>
+</body>
+</html>

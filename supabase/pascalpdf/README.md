@@ -23,3 +23,9 @@ Va en el **proyecto Supabase de CuentaFacil** (`dfzoqenxvpqkzkuakmli`, Canadá) 
 
 ## Pruebas
 `functions/pascalpdf-firma/logica.ts` no depende de Deno ni de Supabase: se probó de punta a punta con un servidor simulado en Node (`node --experimental-strip-types`) y el navegador (remitente en escritorio, firmante en iPhone). La migración se probó en Postgres 16 (aplicada dos veces).
+
+## Firma en equipo (Pascal Sign)
+- Migración `migrations/20261214_pascalpdf_equipos.sql`: tablas `pascalpdf_equipos` y `pascalpdf_equipo_firmantes` (sin RLS, solo la función).
+- Acciones `equipo_*` en `functions/pascalpdf-firma/equipo.ts`: crear (cuenta Pro o Suite), estado en vivo, archivos, código y verificación del firmante, firmar/confirmar, recordar y cancelar.
+- Storage (mismo bucket): `eq/<id>/original.bin` y `eq/<id>/f-<firmante>.bin` (cada firma cifrada). Se borran al vencer (15 días) o al cancelar.
+- Página: `PascalSign/equipo/` (enlace `#e=<id>.<clave>&f=<firmante>`; el creador usa `&t=<token>`). Se actualiza cada 4 s.

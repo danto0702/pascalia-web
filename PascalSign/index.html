@@ -295,6 +295,11 @@
             <div class="detalle"><div><ul><li>Abre el PDF y toca en la hoja dónde debe firmar.</li><li>Comparte el enlace por WhatsApp o correo.</li><li>La otra persona firma desde su celular, sin instalar nada.</li><li>Te avisamos y descargas el PDF firmado.</li></ul></div></div>
         </div>
         <div class="opcion">
+            <div class="opcion-fila"><button class="ir" id="btn-equipo-inicio"><span class="opcion-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M3 19c.6-3 2.6-5 5-5s4.4 2 5 5"/><path d="M14 14.5c2.2-.4 4.4 1 5 4.5"/></svg></span><span><b>Firma en equipo</b><small>Varias personas firman el mismo documento y ven en vivo quién ya firmó</small></span></button>
+            <button class="info" aria-expanded="false" aria-label="Cómo funciona: Firma en equipo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
+            <div class="detalle"><div><ul><li>Abre el PDF, agrega a las personas y marca sus casillas (puedes moverlas y ajustar su tamaño).</li><li>Envía a cada una su enlace por WhatsApp o correo.</li><li>Cada persona confirma su correo, firma y puede añadir un texto, como «Aprobado».</li><li>Todos ven en vivo quién ya firmó; al final cualquiera descarga el documento con todas las firmas.</li></ul></div></div>
+        </div>
+        <div class="opcion">
             <div class="opcion-fila"><button class="ir" id="btn-mis-firmas"><span class="opcion-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-4 5-9 7-9s-1 9 2 9 3-5 5-5 2 3 4 3"/><path d="M3 21h18"/></svg></span><span><b>Mis firmas</b><small>Dibuja, escribe o sube tu firma una vez</small></span></button>
             <button class="info" aria-expanded="false" aria-label="Cómo funciona: Mis firmas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
             <div class="detalle"><div><ul><li>Crea varias firmas: dibujada, escrita o desde una foto.</li><li>Se guardan cifradas solo en este celular.</li><li>Puedes borrarlas cuando quieras.</li></ul></div></div>
@@ -1103,20 +1108,21 @@
         bloquear.forEach(q => { $(q).disabled = true; });
         PascalWord.franjaRevision(r, () => {
             bloquear.forEach(q => { $(q).disabled = false; });
-            if (pedir) setTimeout(() => $('#btn-pedir').click(), 200);
+            if (pedir) setTimeout(() => pedir === 'equipo' && window.PascalEquipo ? PascalEquipo.empezar() : $('#btn-pedir').click(), 200);
         }, { reintentar: (m) => abrirWord(f, m, pedir) });
     }
     // «Pedir firma» desde el inicio: abre el PDF y entra directo a marcar dónde firma la otra persona
     let pedirAlAbrir = false;
     document.querySelector('label[for=archivo]').addEventListener('click', () => { pedirAlAbrir = false; });
     $('#btn-pedir-inicio').onclick = () => { pedirAlAbrir = true; $('#archivo').click(); };
+    if ($('#btn-equipo-inicio')) $('#btn-equipo-inicio').onclick = () => { pedirAlAbrir = 'equipo'; $('#archivo').click(); };
     $('#archivo').onchange = async (e) => {
         const f = e.target.files[0]; e.target.value = '';
         const pedir = pedirAlAbrir; pedirAlAbrir = false;
         if (!f) return;
         if (window.PascalWord && PascalWord.esWord(f)) return abrirWord(f, null, pedir);
         await abrirPDF(f);
-        if (pedir && !$('#doc').classList.contains('hidden')) setTimeout(() => $('#btn-pedir').click(), 300);
+        if (pedir && !$('#doc').classList.contains('hidden')) setTimeout(() => pedir === 'equipo' && window.PascalEquipo ? PascalEquipo.empezar() : $('#btn-pedir').click(), 300);
     };
     $('#btn-mis-firmas').onclick = () => hojaElegir(true);
     $('#btn-cuenta').onclick = () => window.PascalCuenta && PascalCuenta.abrir();
@@ -1257,11 +1263,19 @@
         const h = hoja(`<h2>Mis solicitudes de firma</h2>
             <p class="muted">Las que pediste desde este dispositivo (en PascalPDF o Pascal Sign). Toca una para ver si ya la firmaron y descargarla.</p>
             ${l.length ? l.map(s => `<a class="solicitud" href="${esc(enlaceSeguimiento(s))}" target="_blank" rel="noopener"><b>${esc(s.documento)}</b><small>Para ${esc(s.firmante)} · ${new Date(s.creada).toLocaleDateString('es-CO')} · ver estado</small></a>`).join('') : '<p class="muted">Aún no has pedido firmas desde este dispositivo. Abre un PDF y toca «Pedir firma».</p>'}
+            ${window.PascalEquipo ? PascalEquipo.listaHtml() : ''}
             <div class="fila-botones"><button class="btn btn-dark" id="sl-cerrar">Cerrar</button></div>`);
         h.querySelector('#sl-cerrar').onclick = cerrarHoja;
     }
 
-    $('#btn-pedir').onclick = () => empezarPedir();
+    $('#btn-pedir').onclick = () => {
+        if (!window.PascalEquipo) return empezarPedir();
+        const h = hoja(`<h2>Pedir firmas</h2><p class="muted">¿Quién debe firmar este documento?</p>
+            <div class="fila-botones" style="flex-direction:column"><button class="btn btn-ghost btn-block" id="pq-una">Una persona</button>
+            <button class="btn btn-primary btn-block" id="pq-equipo">Varias personas (firma en equipo, en vivo)</button></div>`);
+        h.querySelector('#pq-una').onclick = () => { cerrarHoja(); empezarPedir(); };
+        h.querySelector('#pq-equipo').onclick = () => { cerrarHoja(); PascalEquipo.empezar(); };
+    };
     $('#btn-solicitudes').onclick = () => hojaSolicitudes();
     $('#btn-firmar').onclick = () => hojaElegir(false);
     $('#btn-listo').onclick = hojaListo;
@@ -1311,7 +1325,9 @@
         }
     })();
     cargarFirmas();
+    window.PascalSignApp = { get doc() { return doc; }, hoja, cerrarHoja, toast, ocupado, esc, b64url, abrirArchivo: () => $('#archivo').click() };
 })();
 </script>
+<script src="/PascalSign/equipo-crear.js"></script>
 </body>
 </html>
