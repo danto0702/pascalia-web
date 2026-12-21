@@ -1,0 +1,24 @@
+/* PascalDent: acento marino #023867 sobre el sistema compartido (sitio.css). El amarillo #FDC303 solo va como fondo, nunca como texto sobre claro. */
+.theme-dent {
+  --accent: #FDC303; --accent-2: #E5AE00; --on-accent: #1F1F1F;
+  --accent-ink: #023867; --accent-soft: #E3ECF6;
+  --deep: #023867; --deep-2: #0A4A82; --on-night-2: #CBDAEA;
+}
+.theme-dent .mark { background-image: linear-gradient(transparent 60%, #FDC303 60%, #FDC303 90%, transparent 90%); }
+.theme-dent .contact { background: #FDC303; }
+.dent-modes { position: relative; z-index: 1; width: 100%; background: #fff; border: 1px solid var(--line-2); border-radius: var(--r-lg); box-shadow: var(--shadow-2); padding: 26px; max-width: 460px; margin-inline: auto; }
+.dent-modes-top { display: flex; align-items: center; gap: 14px; }
+.dent-modes-top img { width: 48px; height: 48px; border-radius: 12px; }
+.dent-modes-top strong { display: block; color: #023867; font-family: var(--display); font-size: 1.2rem; }
+.dent-modes-top small { color: var(--ink-2); }
+.dent-seg { margin: 22px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #E3ECF6; border-radius: 999px; padding: 5px; }
+.dent-seg li { text-align: center; padding: 9px 4px; border-radius: 999px; font-weight: 650; font-size: .95rem; color: #023867; }
+.dent-seg li[aria-current="true"] { background: #023867; color: #fff; }
+.dent-mods { margin: 18px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dent-mods li { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--line-2); font-weight: 600; font-size: .95rem; }
+.dent-mods li .i { width: 22px; height: 22px; color: #023867; flex: none; }
+.dent-mods li.on { background: #FFF6D1; border-color: #FDC303; }
+.dent-mods li.off { color: var(--ink-2); border-style: dashed; }
+.dent-mods li.off .i { color: var(--ink-3); }
+.dent-note { margin: 16px 0 0; font-size: .88rem; color: var(--ink-2); text-align: center; }
+@media (max-width: 640px) { .dent-mods { grid-template-columns: 1fr; } .dent-modes { padding: 20px; } }
