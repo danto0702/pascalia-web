@@ -29,3 +29,11 @@ Va en el **proyecto Supabase de CuentaFacil** (`dfzoqenxvpqkzkuakmli`, Canadá) 
 - Acciones `equipo_*` en `functions/pascalpdf-firma/equipo.ts`: crear (cuenta Pro o Suite), estado en vivo, archivos, código y verificación del firmante, firmar/confirmar, recordar y cancelar.
 - Storage (mismo bucket): `eq/<id>/original.bin` y `eq/<id>/f-<firmante>.bin` (cada firma cifrada). Se borran al vencer (15 días) o al cancelar.
 - Página: `PascalSign/equipo/` (enlace `#e=<id>.<clave>&f=<firmante>`; el creador usa `&t=<token>`). Se actualiza cada 4 s.
+
+## Integraciones servidor a servidor (PascalDent)
+- Migración `migrations/20261221_pascalpdf_integraciones.sql`: `pascalpdf_integraciones` (cliente, `cupo_mensual`, `cupo_por_tenant` opcional, `activo`, `exige_cuenta_firmante`), `pascalpdf_integraciones_uso` (contador mensual por sub-inquilino) y las funciones `pascalpdf_consumir_cupo_integracion` / `pascalpdf_devolver_cupo_integracion`. Siembra `pascaldent` con 2000 al mes. Sin políticas RLS (solo la función con la llave de servicio).
+- Autenticación: la acción `crear` acepta el encabezado `x-pascalpdf-integracion: <llave>`. La función compara su SHA-256 con el secreto `PASCALPDF_INTEGRACION_PASCALDENT_HASH` (solo la huella, en tiempo constante). El cuerpo lleva `tenant_id` (la clínica). Las demás acciones (`estado`, `cancelar`, firma) no cambian.
+- Cada solicitud queda atribuida (`integracion_cliente`, `integracion_tenant`) y descuenta del cupo propio, no de una cuenta de usuario. Si se agota responde 402 con `codigo` `cupo_agotado` o `cupo_clinica_agotado`. No se avisa por correo a la plataforma al firmar: la integración consulta `estado`.
+- `exige_cuenta_firmante`: `true` (hoy) = el firmante inicia sesión en PascalSign y confirma el código; `false` = basta el código de un solo uso al correo. `info` devuelve `exige_cuenta` para que la página de firma lo sepa.
+- Llave: `openssl rand -base64 48` (guárdala en PascalDent como `PASCALSIGN_INTEGRACION_KEY`); el secreto es `printf %s "<llave>" | sha256sum`.
+- Pruebas de la lógica: `node --experimental-strip-types --test functions/pascalpdf-firma/logica.test.ts`.

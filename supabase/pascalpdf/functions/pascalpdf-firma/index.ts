@@ -1,7 +1,7 @@
 // Edge Function de PascalPDF para pedir firmas a otras personas (proyecto Supabase de CuentaFacil).
 // Conecta la lógica (logica.ts) con Postgres, Storage y Resend. El documento siempre llega cifrado.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { type Codigo, type Deps, ErrorCliente, manejar, type Solicitud } from "./logica.ts";
+import { autenticarIntegracion, type Codigo, type Deps, ErrorCliente, manejar, type ResultadoCupo, type Solicitud } from "./logica.ts";
 import { type DepsEquipo, type Equipo, type Firmante, manejarEquipo } from "./equipo.ts";
 import { consumirSolicitud, type Delegacion, type DepsCuenta, manejarCuenta, type Promo, type Usuario, usuarioDeToken } from "./cuenta.ts";
 
@@ -69,6 +69,12 @@ const deps: Deps = {
       return revisar(await db.from(TABLA).select("*").eq("archivos_borrados", false)
         .or(`vence_en.lt.${new Date().toISOString()},estado.eq.cancelada,firmado_en.lt.${corte}`)
         .limit(limite)) as Solicitud[];
+    },
+    async consumirCupoIntegracion(cliente, tenant, periodo) {
+      return revisar(await db.rpc("pascalpdf_consumir_cupo_integracion", { p_cliente: cliente, p_tenant: tenant, p_periodo: periodo })) as ResultadoCupo;
+    },
+    async devolverCupoIntegracion(cliente, tenant, periodo) {
+      revisar(await db.rpc("pascalpdf_devolver_cupo_integracion", { p_cliente: cliente, p_tenant: tenant, p_periodo: periodo }));
     },
   },
   storage: {
@@ -311,10 +317,20 @@ Deno.serve(async (req) => {
   }
   try {
     const d = JSON.parse(raw);
-    const out = (await manejarCuenta(d, depsCuenta)) ?? (await manejarEquipo(d, depsEquipo)) ?? (await manejar(d, deps));
+    // Llave de integración (servidor a servidor, p. ej. PascalDent): solo se guarda su huella SHA-256 en el entorno
+    let integracion: { cliente: string } | null = null;
+    const llave = req.headers.get("x-pascalpdf-integracion");
+    if (llave !== null && d.accion === "crear") { // las demás acciones se autorizan con el token de seguimiento o el código
+      const cliente = await autenticarIntegracion(llave, { pascaldent: Deno.env.get("PASCALPDF_INTEGRACION_PASCALDENT_HASH") });
+      if (!cliente) return new Response(JSON.stringify({ ok: false, error: "Llave de integración no válida." }), { status: 401, headers: h });
+      integracion = { cliente };
+    }
+    const out = integracion
+      ? await manejar(d, deps, integracion)
+      : (await manejarCuenta(d, depsCuenta)) ?? (await manejarEquipo(d, depsEquipo)) ?? (await manejar(d, deps));
     return new Response(JSON.stringify(out), { status: 200, headers: h });
   } catch (e) {
-    if (e instanceof ErrorCliente) return new Response(JSON.stringify({ ok: false, error: e.message }), { status: e.status, headers: h });
+    if (e instanceof ErrorCliente) return new Response(JSON.stringify({ ok: false, error: e.message, ...(e.codigo ? { codigo: e.codigo } : {}) }), { status: e.status, headers: h });
     console.error(e);
     return new Response(JSON.stringify({ ok: false, error: "Error interno. Intenta de nuevo." }), { status: 500, headers: h });
   }
