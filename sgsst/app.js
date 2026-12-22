@@ -354,12 +354,39 @@
     });
   }
   function nuevaClave() {
-    pantalla('<main class="login-pag" id="contenido"><form class="login-caja panel" id="f-clave" novalidate><div class="logo">Integral SGSST <small>by PascalIA</small></div><h1>Crea tu contraseña nueva</h1><div id="l-msg" aria-live="polite"></div>' +
+    if ($("#f-clave")) return; // el evento y el arranque pueden pedir esta pantalla a la vez
+    pantalla('<main class="login-pag" id="contenido"><form class="login-caja panel" id="f-clave" novalidate><div class="logo">Integral SGSST <small>by PascalIA</small></div><h1>Crea tu contraseña nueva</h1><div id="l-msg" aria-live="polite"></div><div id="caja-codigo" hidden>' +
+      App.campo({ id: "codigo", etq: "Código de verificación", req: true, ayuda: "Tu cuenta tiene verificación en dos pasos. Escribe los 6 dígitos que muestra tu app autenticadora.", attrs: 'inputmode="numeric" autocomplete="one-time-code" maxlength="7"' }) + "</div>" +
       App.campo({ id: "nueva", etq: "Contraseña nueva", tipo: "password", req: true, ayuda: "Mínimo 8 caracteres.", attrs: 'minlength="8" autocomplete="new-password"' }) + '<button class="btn btn-primario" type="submit">Guardar contraseña</button></form></main>');
+    var mfa = App.sb.auth.mfa, caja = $("#caja-codigo"), b = $('#f-clave [type="submit"]');
+    function aviso(t) { $("#l-msg").innerHTML = App.alerta("crit", t); }
+    async function faltaCodigo() { var n = await mfa.getAuthenticatorAssuranceLevel(); return !n.error && n.data.nextLevel === "aal2" && n.data.currentLevel !== "aal2"; }
+    async function verificarCodigo(cod) {
+      var l = await mfa.listFactors(); if (l.error) throw l.error;
+      var ult = null;
+      for (var k = 0; k < l.data.totp.length; k++) { var r = await mfa.challengeAndVerify({ factorId: l.data.totp[k].id, code: cod }); if (!r.error) return; ult = r.error; }
+      throw ult || new Error("No encontramos tu app autenticadora. Escríbenos a " + CFG.CONTACTO + ".");
+    }
+    // Fuera del evento de sesión: consultar Supabase dentro de él lo bloquea.
+    setTimeout(function () { faltaCodigo().then(function (si) { if (si) caja.hidden = false; }).catch(function () {}); }, 0);
     $("#f-clave").addEventListener("submit", async function (ev) {
-      ev.preventDefault(); var v = $("#c-nueva").value; if (v.length < 8) { $("#l-msg").innerHTML = App.alerta("crit", "La contraseña debe tener al menos 8 caracteres."); return; }
-      var r = await App.sb.auth.updateUser({ password: v });
-      if (r.error) $("#l-msg").innerHTML = App.alerta("crit", App.msgError(r.error)); else { history.replaceState(null, "", location.pathname + "#/inicio"); location.reload(); }
+      ev.preventDefault(); var v = $("#c-nueva").value, cod = $("#c-codigo").value.replace(/\D/g, "");
+      if (!caja.hidden && cod.length !== 6) { aviso("Escribe los 6 dígitos de tu app autenticadora."); $("#c-codigo").focus(); return; }
+      if (v.length < 8) { aviso("La contraseña debe tener al menos 8 caracteres."); $("#c-nueva").focus(); return; }
+      b.disabled = true; b.textContent = "Guardando…";
+      try {
+        if (await faltaCodigo()) {
+          if (caja.hidden) { caja.hidden = false; $("#c-codigo").focus(); throw new Error("Escribe también el código de tu app autenticadora."); }
+          await verificarCodigo(cod);
+        }
+        var r = await App.sb.auth.updateUser({ password: v }); if (r.error) throw r.error;
+        history.replaceState(null, "", location.pathname + "#/inicio"); location.reload();
+      } catch (e) {
+        if (e.code === "mfa_verification_failed" || /invalid totp/i.test(e.message)) { aviso("El código no es correcto o ya venció. Escribe el que muestra ahora tu app autenticadora."); $("#c-codigo").value = ""; $("#c-codigo").focus(); }
+        else if (e.code === "same_password") aviso("La contraseña nueva debe ser distinta de la anterior.");
+        else aviso(App.msgError(e));
+        b.disabled = false; b.textContent = "Guardar contraseña";
+      }
     });
   }
 
