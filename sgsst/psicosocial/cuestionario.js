@@ -85,6 +85,8 @@
     function val(c, n) { var m = S.resp[c]; return m && m[n] !== undefined ? m[n] : undefined; }
     function setVal(c, n, v) { (S.resp[c] = S.resp[c] || {})[n] = v; S.sucias[clv(c, n)] = { c: c, n: n, v: v }; }
     function visibles(p) { return p.items.filter(function (it) { return !ocultoPor(it); }); }
+    // en sesión asistida, null es «la persona no responde»: ya quedó registrada y no se vuelve a preguntar al retomar
+    function porPreguntar(p) { return sinResponder(p).filter(function (it) { return modo !== "asistida" || val(it.cuestionario, it.numero) === undefined; }); }
     function sinResponder(p) { return visibles(p).filter(function (it) { var v = val(it.cuestionario, it.numero); return v === undefined || v === null; }); }
     function conteo() {
       var tot = 0, ok = 0;
@@ -130,7 +132,7 @@
     // ---------- pantallas ----------
     function marco(cuerpo, pie, extraTop) {
       var c = conteo(), p = c.tot ? Math.round(c.ok * 100 / c.tot) : 0;
-      var top = '<header class="ps-top"><div class="ps-marca"><div class="logo">Integral SGSST <small>' + (modo === "asistida" ? "Sesión asistida" : "Cuestionarios psicosociales") + "</small></div>" + (S.est && S.est.empresa ? '<div class="peq sec">' + esc(S.est.empresa) + "</div>" : "") + "</div>" +
+      var top = '<header class="ps-top"><div class="ps-marca"><div class="logo">' + (modo === "asistida" ? "Sesión asistida" : "Integral SGSST <small>Cuestionarios psicosociales</small>") + "</div>" + (S.est && (modo === "asistida" ? S.est.nombre : S.est.empresa) ? '<div class="peq sec">' + esc(modo === "asistida" ? S.est.nombre : S.est.empresa) + "</div>" : "") + "</div>" +
         (S.limite != null && S.pantalla === "preguntas" ? '<div class="ps-tiempo" role="timer" aria-label="Tiempo restante">' + ic("clock") + '<span id="ps-reloj">--:--</span></div>' : "") + "</header>";
       var prog = S.pantalla === "preguntas" || S.pantalla === "ficha" ? '<div class="ps-prog"><div class="ps-prog-fila"><span>' + c.ok + " de " + c.tot + ' preguntas respondidas</span><span>' + p + '%</span></div><div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p + '" aria-label="Avance del cuestionario"><span style="width:' + p + '%"></span></div><div class="peq sec" id="ps-aviso-tiempo" aria-live="polite"></div></div>' : "";
       put(top + '<main class="ps-main" id="ps-main">' + (extraTop || "") + prog + cuerpo + "</main>" + (pie ? '<div class="ps-pie">' + pie + "</div>" : ""));
@@ -142,7 +144,7 @@
       if (!S.est.catalogo_completo) return pIncompleto();
       if (e === "pendiente") return pPresentacion();
       if (e === "consentimiento") return pInicio();
-      if (e === "en_curso") { var k = 0; for (; k < S.pasos.length; k++) if (sinResponder(S.pasos[k]).length) break; S.i = Math.min(k, Math.max(0, S.pasos.length - 1)); S.aviso = {}; return k >= S.pasos.length ? pFicha() : pPreguntas(); }
+      if (e === "en_curso") { var k = 0; for (; k < S.pasos.length; k++) if (porPreguntar(S.pasos[k]).length) break; S.i = Math.min(k, Math.max(0, S.pasos.length - 1)); S.aviso = {}; return k >= S.pasos.length ? pFicha() : pPreguntas(); }
       return mostrarFallo({ codigo: "estado_invalido" });
     }
     function pIncompleto() {
@@ -232,7 +234,7 @@
         setVal(b.dataset.c, +b.dataset.n, +b.dataset.v); var y = window.scrollY; pPreguntas(); window.scrollTo(0, y);
         var f = raiz.querySelector('.ps-op[data-c="' + b.dataset.c + '"][data-n="' + b.dataset.n + '"][aria-pressed="true"]'); if (f) f.focus({ preventScroll: true });
       }); });
-      raiz.querySelectorAll(".ps-nr").forEach(function (b) { b.addEventListener("click", function () { setVal(b.dataset.c, +b.dataset.n, null); S.aviso[S.i] = false; avanzar(1); }); });
+      raiz.querySelectorAll(".ps-nr").forEach(function (b) { b.addEventListener("click", function () { setVal(b.dataset.c, +b.dataset.n, null); S.aviso[S.i] = true; avanzar(1); }); });
       var ant = raiz.querySelector("#ps-ant"); if (ant) ant.addEventListener("click", async function () { await guardarPendiente(); S.i = vecino(S.i, -1); pPreguntas(); });
       raiz.querySelector("#ps-sig").addEventListener("click", function () { avanzar(1); });
       var sal = raiz.querySelector("#ps-salir"); if (sal) sal.addEventListener("click", async function () { var ok = await guardarPendiente(); if (!ok) return pPreguntas(); pararReloj(); put('<main class="ps-main">' + alerta("ok", "Avance guardado", "Puedes cerrar esta página. Vuelve a abrir el mismo enlace para continuar; recuerda que el tiempo máximo sigue corriendo.") + '<button class="btn btn-grande" type="button" id="ps-vuelve">Seguir respondiendo</button></main>'); raiz.querySelector("#ps-vuelve").addEventListener("click", recargar); });

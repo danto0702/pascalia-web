@@ -170,7 +170,8 @@
     if (!esPsi()) { el.innerHTML = '<div class="panel">' + App.vacio("Las sesiones asistidas las dirige el psicólogo", "El psicólogo lee cada pregunta en voz alta y registra la respuesta de la persona. Tú puedes ver cuántas sesiones van en la pestaña Avance.") + "</div>"; return; }
     var sb = App.sb;
     if (partId) {
-      var cols = await App.mapaColaboradores();
+      // durante la sesión solo se ve la pregunta: el encabezado y las pestañas vuelven al salir
+      var cab = el.parentNode; [".cab", ".tabs"].forEach(function (s) { var x = cab && cab.querySelector(":scope > " + s); if (x) x.hidden = true; });
       el.innerHTML = '<p><a href="#/psicosocial/' + esc(a.id) + '/asistida">← Sesiones asistidas</a></p><div class="ps-embebido" id="ps-emb"></div>';
       window.PsicoCuestionario.montar(App.$("#ps-emb", el), { modo: "asistida", iconos: "iconos.svg", volver: function () { App.ir("#/psicosocial/" + a.id + "/asistida"); },
         leer: function () { return rpc("sgsst_psico_asistida_leer", { p_participante: partId }); }, accion: function (ac, d) { return rpc("sgsst_psico_asistida", { p_participante: partId, p_accion: ac, p_datos: d || {} }); } });

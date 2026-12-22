@@ -42,8 +42,11 @@ body.ps { font-size: 1.0625rem; background: var(--fondo); }
 @media (min-width: 900px) { .ps-main { max-width: 760px; } }
 
 /* Sesión asistida dentro de la app del líder/psicólogo */
-.ps-embebido { border: 1px solid var(--linea); border-radius: var(--r-p); background: var(--fondo); overflow: hidden; }
+.ps-embebido { border: 1px solid var(--linea); border-radius: var(--r-p); background: var(--fondo); overflow: clip; }
 .ps-embebido .ps-top { position: static; }
 .ps-embebido .ps-main { padding-bottom: 1.5rem; max-width: 760px; }
-.ps-embebido .ps-pie { position: sticky; border-top: 2px solid var(--texto); }
+.ps-embebido .ps-pie { position: sticky; bottom: 0; border-top: 2px solid var(--texto); }
+.cab[hidden], .tabs[hidden] { display: none; }
+body:has(.ps-embebido) .nav-inf { display: none; }
+body:has(.ps-embebido) .principal { padding-bottom: 1.5rem; }
 @media (max-width: 639px) { .ps-marca .logo small { display: none; } }
