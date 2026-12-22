@@ -111,6 +111,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { padding: 0
 .seg-clave { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; } .seg-clave code { font-size: var(--t1); overflow-wrap: anywhere; user-select: all; background: var(--lateral); padding: .45rem .65rem; border-radius: var(--r-c); }
 #s-form .campo { max-width: 14rem; } .seg-movil { display: none; } @media (pointer: coarse) { .seg-movil { display: block; } .seg-pc { display: none; } }
 
+.oculto-n .chip { white-space: normal; text-align: left; border-radius: var(--r-c); }
+
 /* Tablas */
 .tabla-wrap { overflow-x: auto; position: relative; }
 table { width: 100%; border-collapse: collapse; font-size: var(--t1); font-variant-numeric: tabular-nums; }
