@@ -1,0 +1,275 @@
+// Módulo psicosocial: aplicaciones de la Batería, avance, sesiones asistidas, resultados agregados e informe.
+// El líder y el gerente solo ven conteos y resultados agregados (grupos de 5 o más personas); los datos
+// individuales los lee únicamente el psicólogo de la empresa (lo imponen RLS y las funciones del servidor).
+(function () {
+  "use strict";
+  var App = window.App, esc = App.esc;
+  var EST_APL = { borrador: ["c-neutro", "Borrador", "pencil"], en_curso: ["c-info", "En curso", "clock"], cerrada: ["c-ok", "Cerrada", "check"] };
+  var EST_PART = { pendiente: ["c-prox", "Pendiente", "clock"], consentimiento: ["c-info", "Con consentimiento", "info"], en_curso: ["c-info", "En curso", "clock"], completo: ["c-ok", "Completo", "check"], vencido: ["c-crit", "Tiempo vencido", "alert"], no_acepta: ["c-neutro", "No acepta", "ban"] };
+  var EST_INF = { borrador: ["c-neutro", "Borrador", "pencil"], listo_para_firma: ["c-info", "Listo para firma", "clock"], firmado: ["c-ok", "Firmado", "check"], rechazado: ["c-crit", "Devuelto con observaciones", "alert"] };
+  var NIVEL = { sin_riesgo: ["c-ok", "Sin riesgo", "check"], muy_bajo: ["c-ok", "Muy bajo", "check"], bajo: ["c-info", "Bajo", "info"], medio: ["c-prox", "Medio", "clock"], alto: ["c-crit", "Alto", "alert"], muy_alto: ["c-crit", "Muy alto", "alert"] };
+  var CUEST = { intralaboral: "Intralaboral", extralaboral: "Extralaboral", estres: "Estrés", general: "Total general" };
+  var AGRUPAR = [["ninguno", "Todos juntos"], ["forma", "Por forma (A o B)"], ["tipo_cargo", "Por tipo de cargo"], ["area", "Por área"], ["cargo", "Por cargo"]];
+  function chip(m, k) { var c = m[k] || ["c-neutro", k || "—", "info"]; return App.chip(c[0], c[1], c[2]); }
+  function esPsi() { return App.st.admin || App.tieneRol("psicologo"); }
+  function puedeGestionar() { return App.st.admin || App.tieneRol("lider") || App.tieneRol("psicologo"); }
+  async function rpc(nombre, args) { var r = await App.sb.rpc(nombre, args || {}); if (r.error) { var e = new Error(App.msgError(r.error)); e.original = r.error; throw e; } return r.data; }
+  function pct(a, b) { return b ? Math.round(a * 100 / b) : 0; }
+  function sugerirForma(cargo) { return /auxiliar|operari|conductor|vigilan|aseo|servicios generales|ayudante|recepcion|almacen|digitad|obrer|mensajer|aprendiz/i.test(cargo || "") ? "B" : "A"; }
+  var NOTAS_PENDIENTES = null;
+
+  // ---------------------------------------------------------------- lista de aplicaciones
+  async function lista(el) {
+    var e = App.st.empresa, sb = App.sb;
+    var r = await Promise.all([App.q(sb.from("sgsst_psico_aplicaciones").select("*").eq("empresa_id", e.id).order("creado_en", { ascending: false })), rpc("sgsst_psico_catalogo_estado"), App.q(sb.from("sgsst_miembros").select("user_id,nombre,rol").eq("empresa_id", e.id).eq("rol", "psicologo").eq("activo", true))]);
+    var apps = r[0] || [], cat = r[1] || [], psis = r[2] || [], gest = puedeGestionar();
+    var faltan = cat.filter(function (c) { return !c.completo; });
+    var h = '<div class="cab"><div><h1>Psicosocial</h1><p>Aplicación de la Batería de riesgo psicosocial (Res. 2646 de 2008): cuestionarios intralaboral, extralaboral y de estrés, con ficha de datos. Tú ves el avance y los resultados por grupos; las respuestas individuales son solo del psicólogo.</p></div>' +
+      '<div class="acciones">' + (gest ? '<button class="btn btn-primario" type="button" id="b-nueva">' + App.icono("plus") + " Nueva aplicación</button>" : "") + "</div></div>";
+    if (faltan.length) h += App.alerta("prox", "Hay cuestionarios sin todos sus ítems cargados", "Mientras falten ítems, los trabajadores verán un aviso y no podrán responder: " + faltan.map(function (c) { return CUEST[c.cuestionario] + " forma " + c.forma + " (" + c.cargados + " de " + (c.esperados == null ? "?" : c.esperados) + ")"; }).join("; ") + ".");
+    if (!psis.length) h += App.alerta("info", "La empresa aún no tiene un psicólogo vinculado", "Para iniciar una aplicación se necesita un miembro con rol psicólogo. Pídele a PascalIA que lo vincule.");
+    if (!apps.length) h += '<div class="panel">' + App.vacio("Aún no hay aplicaciones", gest ? "Crea la primera: defines las fechas, el tiempo máximo en línea y quiénes responden. Después el psicólogo genera los enlaces de acceso." : "Cuando el líder o el psicólogo creen una aplicación aparecerá aquí.", gest ? '<button class="btn btn-primario" type="button" data-nuevo>' + App.icono("plus") + " Nueva aplicación</button>" : "") + "</div>";
+    else h += '<div class="panel sin-pad"><div class="tabla-wrap"><table><thead><tr><th scope="col">Aplicación</th><th scope="col">Fechas</th><th scope="col" class="num">Minutos en línea</th><th scope="col">Cuestionarios</th><th scope="col">Estado</th><th scope="col"><span class="solo-lectores">Abrir</span></th></tr></thead><tbody>' +
+      apps.map(function (a) { return '<tr><td><strong>' + esc(a.nombre) + '</strong><div class="sec peq">' + esc(a.periodo || "") + "</div></td><td>" + App.fecha(a.fecha_inicio) + " a " + App.fecha(a.fecha_cierre) + '</td><td class="num">' + a.minutos_max_en_linea + "</td><td>" + esc((a.cuestionarios || []).map(function (c) { return CUEST[c]; }).join(", ")) + "</td><td>" + chip(EST_APL, a.estado) + '</td><td><a class="btn btn-peq" href="#/psicosocial/' + esc(a.id) + '/avance">Abrir</a></td></tr>'; }).join("") + "</tbody></table></div></div>";
+    el.innerHTML = h;
+    var nb = App.$("#b-nueva", el), nb2 = App.$("[data-nuevo]", el);
+    [nb, nb2].forEach(function (b) { if (b) b.addEventListener("click", function () { formAplicacion(null, psis); }); });
+  }
+
+  function formAplicacion(a, psis) {
+    var edita = !!a, bloquea = edita && a.estado !== "borrador", cs = a ? a.cuestionarios : ["intralaboral"];
+    var cuerpo = '<div class="form-rej">' +
+      App.campo({ id: "nombre", etq: "Nombre de la aplicación", req: true, valor: a && a.nombre, ancho: true, attrs: 'minlength="3" maxlength="160"' }) +
+      App.campo({ id: "periodo", etq: "Periodo", valor: a && a.periodo, ayuda: "Por ejemplo, 2026." }) +
+      App.campo({ id: "minutos", etq: "Minutos máximos para responder en línea", tipo: "number", req: true, valor: a ? a.minutos_max_en_linea : 90, attrs: 'min="10" max="480" step="1"', ayuda: "Cuenta desde que la persona pulsa «Comenzar». No aplica a las sesiones asistidas." }) +
+      App.campo({ id: "fecha_inicio", etq: "Fecha de inicio", tipo: "date", valor: a && a.fecha_inicio }) + App.campo({ id: "fecha_cierre", etq: "Fecha de cierre", tipo: "date", valor: a && a.fecha_cierre }) +
+      App.campo({ id: "psicologo_id", etq: "Psicólogo responsable", tipo: "select", opciones: psis.map(function (p) { return [p.user_id, p.nombre || "Psicólogo"]; }), valor: a && a.psicologo_id, ayuda: "Obligatorio para iniciar la aplicación. Es quien califica y ve las respuestas." }) +
+      '<fieldset class="campo ancho"' + (bloquea ? " disabled" : "") + "><legend>Cuestionarios</legend>" +
+      '<label class="check"><input type="checkbox" name="cu_intralaboral" checked disabled> Intralaboral (forma A o B según el cargo)</label>' +
+      '<label class="check"><input type="checkbox" name="cu_extralaboral"' + (cs.indexOf("extralaboral") >= 0 ? " checked" : "") + "> Extralaboral</label>" +
+      '<label class="check"><input type="checkbox" name="cu_estres"' + (cs.indexOf("estres") >= 0 ? " checked" : "") + "> Estrés</label>" +
+      '<span class="ayuda">' + (bloquea ? "No se cambian una vez iniciada la aplicación: los cuestionarios se aplican completos." : "Se aplican completos y en este orden: intralaboral, extralaboral, estrés y la ficha de datos.") + "</span></fieldset></div>";
+    App.modal({ titulo: edita ? "Editar aplicación" : "Nueva aplicación", cuerpo: cuerpo, alGuardar: async function (f) {
+      var old = App.$(".err-form", f); if (old) old.remove(); if (!App.validar(f)) return false;
+      var d = App.leer(f), cu = ["intralaboral"]; if (f.elements.cu_extralaboral.checked) cu.push("extralaboral"); if (f.elements.cu_estres.checked) cu.push("estres");
+      var fila = { nombre: d.nombre, periodo: d.periodo, minutos_max_en_linea: d.minutos, fecha_inicio: d.fecha_inicio, fecha_cierre: d.fecha_cierre, psicologo_id: d.psicologo_id };
+      if (!bloquea) fila.cuestionarios = cu;
+      if (fila.fecha_inicio && fila.fecha_cierre && fila.fecha_cierre < fila.fecha_inicio) { App.errorForm(f, "La fecha de cierre no puede ser anterior a la de inicio."); return false; }
+      if (edita) await App.q(App.sb.from("sgsst_psico_aplicaciones").update(fila).eq("id", a.id));
+      else { fila.empresa_id = App.empresaId(); var n = await App.q(App.sb.from("sgsst_psico_aplicaciones").insert(fila).select().single()); App.toast("Aplicación creada."); App.ir("#/psicosocial/" + n.id + "/participantes"); return; }
+      App.toast("Cambios guardados."); App.recargar();
+    } });
+  }
+
+  // ---------------------------------------------------------------- detalle con pestañas
+  var TABS = [["avance", "Avance"], ["participantes", "Participantes"], ["asistida", "Sesiones asistidas"], ["resultados", "Resultados"], ["informe", "Informe"]];
+  async function detalle(el, id, tab, extra) {
+    var sb = App.sb, a = await App.q(sb.from("sgsst_psico_aplicaciones").select("*").eq("id", id).eq("empresa_id", App.empresaId()).maybeSingle());
+    if (!a) { el.innerHTML = '<div class="panel">' + App.vacio("No encontramos esta aplicación", "Puede que la hayan eliminado o que no pertenezca a esta empresa.", '<a class="btn" href="#/psicosocial">Volver a psicosocial</a>') + "</div>"; return; }
+    tab = TABS.some(function (t) { return t[0] === tab; }) ? tab : "avance";
+    var gest = puedeGestionar(), psis = await App.q(sb.from("sgsst_miembros").select("user_id,nombre").eq("empresa_id", App.empresaId()).eq("rol", "psicologo").eq("activo", true)) || [];
+    var psi = psis.filter(function (p) { return p.user_id === a.psicologo_id; })[0];
+    var h = '<div class="cab no-imprimir"><div><p style="margin:0"><a href="#/psicosocial">← Psicosocial</a></p><h1>' + esc(a.nombre) + "</h1><p>" + chip(EST_APL, a.estado) + " &nbsp;" + esc(a.periodo || "") + " · " + App.fecha(a.fecha_inicio) + " a " + App.fecha(a.fecha_cierre) + " · " + a.minutos_max_en_linea + " min en línea · Psicólogo: " + esc(psi ? psi.nombre || "sin nombre" : "sin asignar") + "</p></div>" +
+      '<div class="acciones">' + (gest && a.estado !== "cerrada" ? '<button class="btn" type="button" id="b-ed">' + App.icono("pencil") + " Editar</button>" : "") +
+      (gest && a.estado === "borrador" ? '<button class="btn btn-primario" type="button" id="b-ini">Iniciar aplicación</button>' : "") +
+      (gest && a.estado === "en_curso" ? '<button class="btn" type="button" id="b-cer">Cerrar aplicación</button>' : "") + "</div></div>" +
+      '<nav class="tabs no-imprimir" aria-label="Secciones de la aplicación">' + TABS.map(function (t) { return '<a href="#/psicosocial/' + esc(id) + "/" + t[0] + '"' + (t[0] === tab ? ' aria-current="page"' : "") + ">" + t[1] + "</a>"; }).join("") + "</nav>" + '<div id="tab-cont">' + App.skeleton(4) + "</div>";
+    el.innerHTML = h;
+    var ed = App.$("#b-ed", el); if (ed) ed.addEventListener("click", function () { formAplicacion(a, psis); });
+    var bi = App.$("#b-ini", el); if (bi) bi.addEventListener("click", async function () {
+      if (!a.psicologo_id) { App.toast("Primero asigna el psicólogo responsable (Editar).", true); return; }
+      if (!await App.confirmar("¿Iniciar la aplicación?", "Los participantes con enlace podrán responder y los cuestionarios ya no se podrán cambiar.", "Iniciar")) return;
+      try { await App.q(sb.from("sgsst_psico_aplicaciones").update({ estado: "en_curso" }).eq("id", a.id)); App.toast("Aplicación en curso."); App.recargar(); } catch (er) { App.toast(er.message, true); }
+    });
+    var bc = App.$("#b-cer", el); if (bc) bc.addEventListener("click", async function () {
+      if (!await App.confirmar("¿Cerrar la aplicación?", "Quienes no hayan terminado pasarán a «Tiempo vencido» y ya no podrán responder. Esta acción no se puede deshacer.", "Cerrar aplicación")) return;
+      try { await App.q(sb.from("sgsst_psico_aplicaciones").update({ estado: "cerrada" }).eq("id", a.id)); App.toast("Aplicación cerrada."); App.recargar(); } catch (er) { App.toast(er.message, true); }
+    });
+    var cont = App.$("#tab-cont", el);
+    try { await ({ avance: tAvance, participantes: tParticipantes, asistida: tAsistida, resultados: tResultados, informe: tInforme }[tab])(cont, a, extra); } catch (er) { App.errorPanel(cont, er, function () { App.recargar(); }); }
+  }
+
+  async function tAvance(el, a) {
+    var v = await rpc("sgsst_psico_avance", { p_aplicacion: a.id }), t = v.total || 0;
+    var fila = function (etq, n) { return '<li><div class="fila"><span>' + esc(etq) + '</span><span class="tab"><strong>' + n + "</strong> de " + t + " (" + pct(n, t) + "%)</span></div>" + App.barra(n, t, etq) + "</li>"; };
+    var h = '<div class="stat-grid"><div class="stat"><b>' + t + '</b><span>Personas asignadas</span></div><div class="stat"><b>' + pct(v.completo, t) + '%</b><span>Completaron</span></div><div class="stat"><b>' + ((v.en_curso || 0) + (v.consentimiento || 0)) + '</b><span>Respondiendo ahora</span></div><div class="stat"><b>' + (v.pendiente || 0) + '</b><span>Sin empezar</span></div></div>';
+    if (!t) h += '<div class="panel">' + App.vacio("Aún no hay participantes", "Asigna colaboradores en la pestaña Participantes.", '<a class="btn btn-primario" href="#/psicosocial/' + esc(a.id) + '/participantes">Asignar participantes</a>') + "</div>";
+    else h += '<div class="rejilla"><section class="panel" aria-labelledby="h-av"><h2 id="h-av">Estado de las respuestas</h2><ul class="avance-lista">' + fila("Completaron", v.completo) + fila("En curso o con consentimiento", (v.en_curso || 0) + (v.consentimiento || 0)) + fila("Sin empezar", v.pendiente) + fila("Tiempo vencido", v.vencido) + fila("No aceptaron participar", v.no_acepta) + "</ul></section>" +
+      '<section class="panel" aria-labelledby="h-md"><h2 id="h-md">Cómo responden</h2><ul class="lista"><li><span>En línea</span><strong>' + v.en_linea + "</strong></li><li><span>Sesión asistida</span><strong>" + v.asistida + "</strong></li><li><span>Forma A (jefaturas, profesionales y técnicos)</span><strong>" + v.forma_a + "</strong></li><li><span>Forma B (auxiliares y operarios)</span><strong>" + v.forma_b + "</strong></li></ul></section></div>";
+    h += App.alerta("info", "Confidencialidad", " Por la Ley 1090 de 2006 aquí solo ves conteos. Las respuestas y los resultados individuales los conoce únicamente el psicólogo; tú recibes resultados por grupos de 5 personas o más.");
+    el.innerHTML = h;
+  }
+
+  // ---------------------------------------------------------------- participantes
+  function urlEnlace(token) { return new URL("psicosocial/index.html", location.href.split("#")[0]).href + "?t=" + encodeURIComponent(token); }
+  async function tParticipantes(el, a) {
+    var sb = App.sb, emp = App.empresaId(), psi = esPsi(), cerrada = a.estado === "cerrada";
+    var r = await Promise.all([App.q(sb.from("sgsst_colaboradores").select("id,nombre,documento,cargo").eq("empresa_id", emp).eq("activo", true).order("nombre").limit(2000)), rpc("sgsst_psico_asignados", { p_aplicacion: a.id }), psi ? App.q(sb.from("sgsst_psico_participantes").select("*").eq("aplicacion_id", a.id)) : Promise.resolve([])]);
+    var cols = r[0] || [], asignados = {}; (r[1] || []).forEach(function (c) { asignados[c] = true; });
+    var parts = r[2] || [], porCol = {}; parts.forEach(function (p) { porCol[p.colaborador_id] = p; });
+    var h = "";
+    if (psi) {
+      h += '<section class="panel sin-pad" aria-labelledby="h-pa"><div style="padding:1.1rem 1.25rem 0"><div class="cab" style="margin-bottom:.5rem"><div><h2 id="h-pa">Participantes y enlaces de acceso</h2><p class="sec peq" style="margin:.25rem 0 0">Solo tú, como psicólogo, ves quién ha respondido. Cada enlace es personal: se muestra una sola vez al generarlo.</p></div><div class="acciones">' +
+        (a.estado === "en_curso" ? '<button class="btn btn-primario" type="button" id="b-enl">Generar enlaces de acceso</button><button class="btn" type="button" id="b-enl-r">Regenerar todos</button>' : "") + "</div></div></div>";
+      h += parts.length ? '<div class="tabla-wrap"><table><thead><tr><th scope="col">Persona</th><th scope="col">Forma</th><th scope="col">Modalidad</th><th scope="col">Estado</th><th scope="col">Enlace</th><th scope="col"><span class="solo-lectores">Acciones</span></th></tr></thead><tbody>' +
+        parts.map(function (p) { var c = cols.filter(function (x) { return x.id === p.colaborador_id; })[0] || { nombre: "Colaborador" };
+          return "<tr><td><strong>" + esc(c.nombre) + '</strong><div class="sec peq">' + esc(c.cargo || "") + '</div></td><td>' + p.forma + "</td><td>" + (p.modalidad === "asistida" ? "Asistida" : "En línea") + "</td><td>" + chip(EST_PART, p.estado) + (p.sin_jefe_formal ? '<div class="peq sec">Sin jefe formal</div>' : "") + "</td><td>" + (p.modalidad === "asistida" ? '<span class="sec">No usa enlace</span>' : p.token_hash ? '<span class="sec">Emitido</span>' : '<span class="sec">Sin emitir</span>') +
+            '</td><td><div class="acciones" style="flex-wrap:nowrap">' + (p.estado === "vencido" ? '<button class="btn btn-peq" type="button" data-reab="' + esc(p.id) + '">Reabrir</button>' : "") +
+            (p.forma === "A" ? '<button class="btn btn-lig btn-peq" type="button" data-jefe="' + esc(p.id) + '" data-v="' + (p.sin_jefe_formal ? "0" : "1") + '" title="El trabajador no reconoce una figura formal de jefe: liderazgo vale 0 (Batería §3.7)">' + (p.sin_jefe_formal ? "Tiene jefe" : "Sin jefe formal") + "</button>" : "") + "</div></td></tr>"; }).join("") + "</tbody></table></div>" : '<div style="padding:0 1.25rem 1.25rem"><p class="sec">Aún no hay participantes.</p></div>';
+      h += "</section>";
+    } else h += App.alerta("info", "Confidencialidad", " Aquí asignas a quién se le aplica, pero no ves quién ha respondido ni qué respondió: eso solo lo ve el psicólogo. En la pestaña Avance ves los conteos.");
+    h += '<section class="panel sin-pad" style="margin-top:1rem" aria-labelledby="h-as"><div style="padding:1.1rem 1.25rem 0"><h2 id="h-as">Asignar colaboradores</h2><p class="sec peq" style="margin:.25rem 0 0">La forma depende del cargo (Tabla 1 del manual): <strong>A</strong> para jefaturas, profesionales y técnicos; <strong>B</strong> para auxiliares y operarios (incluye conductores). Revisa la sugerida antes de asignar.</p></div>';
+    if (!cols.length) h += '<div style="padding:1rem 1.25rem">' + App.vacio("No hay colaboradores activos", "Registra a tu equipo en la sección Conductores para poder asignarlos.", '<a class="btn" href="#/conductores">Ir a Conductores</a>') + "</div>";
+    else h += '<div class="tabla-wrap"><table><thead><tr><th scope="col"><span class="solo-lectores">Seleccionar</span></th><th scope="col">Colaborador</th><th scope="col">Cargo</th><th scope="col">Forma</th><th scope="col">Modalidad</th><th scope="col">Estado</th></tr></thead><tbody>' +
+      cols.map(function (c) { var asg = asignados[c.id], f = sugerirForma(c.cargo);
+        return "<tr><td>" + (asg ? "" : '<input type="checkbox" data-sel="' + esc(c.id) + '" aria-label="Asignar a ' + esc(c.nombre) + '"' + (cerrada ? " disabled" : "") + ">") + "</td><td><strong>" + esc(c.nombre) + '</strong><div class="sec peq">' + esc(c.documento || "") + "</div></td><td>" + esc(c.cargo || "—") + "</td><td>" +
+          (asg ? '<span class="sec">Asignado</span>' : '<label class="solo-lectores" for="f-' + esc(c.id) + '">Forma de ' + esc(c.nombre) + '</label><select id="f-' + esc(c.id) + '" data-forma="' + esc(c.id) + '" style="min-width:5rem"><option value="A"' + (f === "A" ? " selected" : "") + '>Forma A</option><option value="B"' + (f === "B" ? " selected" : "") + ">Forma B</option></select>") + "</td><td>" +
+          (asg ? "" : '<label class="solo-lectores" for="m-' + esc(c.id) + '">Modalidad de ' + esc(c.nombre) + '</label><select id="m-' + esc(c.id) + '" data-mod="' + esc(c.id) + '"><option value="en_linea">En línea</option><option value="asistida">Asistida por el psicólogo</option></select>') + "</td><td>" +
+          (asg ? App.chip("c-ok", "Asignado", "check") + (puedeGestionar() && !cerrada ? ' <button class="btn btn-lig btn-peq" type="button" data-quitar="' + esc(c.id) + '" aria-label="Quitar a ' + esc(c.nombre) + '">Quitar</button>' : "") : "") + "</td></tr>"; }).join("") +
+      '</tbody></table></div><div style="padding:.9rem 1.25rem;display:flex;gap:.6rem;align-items:center;flex-wrap:wrap"><button class="btn btn-primario" type="button" id="b-asig"' + (cerrada || !puedeGestionar() ? " disabled" : "") + '>Asignar seleccionados</button><button class="btn btn-lig" type="button" id="b-todos">Seleccionar todos</button><span class="sec peq" id="n-sel" aria-live="polite"></span></div>';
+    h += "</section>";
+    el.innerHTML = h;
+    function marcados() { return App.$$("[data-sel]", el).filter(function (x) { return x.checked; }); }
+    function actNum() { var n = marcados().length; var s = App.$("#n-sel", el); if (s) s.textContent = n ? n + (n === 1 ? " seleccionado" : " seleccionados") : ""; }
+    App.$$("[data-sel]", el).forEach(function (x) { x.addEventListener("change", actNum); });
+    var bt = App.$("#b-todos", el); if (bt) bt.addEventListener("click", function () { App.$$("[data-sel]", el).forEach(function (x) { x.checked = true; }); actNum(); });
+    var ba = App.$("#b-asig", el); if (ba) ba.addEventListener("click", async function () {
+      var sel = marcados(); if (!sel.length) { App.toast("Selecciona al menos un colaborador.", true); return; }
+      var lista = sel.map(function (x) { var id = x.dataset.sel; return { colaborador_id: id, forma: App.$('[data-forma="' + id + '"]', el).value, modalidad: App.$('[data-mod="' + id + '"]', el).value }; });
+      ba.disabled = true; try { var n = await rpc("sgsst_psico_asignar", { p_aplicacion: a.id, p_asignaciones: lista }); App.toast(n + (n === 1 ? " persona asignada." : " personas asignadas.")); App.recargar(); } catch (er) { App.toast(er.message, true); ba.disabled = false; }
+    });
+    App.$$("[data-quitar]", el).forEach(function (b) { b.addEventListener("click", async function () {
+      try { var ok = await rpc("sgsst_psico_desasignar", { p_aplicacion: a.id, p_colaborador: b.dataset.quitar }); if (ok) { App.toast("Colaborador retirado."); App.recargar(); } else App.toast("No se puede quitar: ya empezó a responder.", true); } catch (er) { App.toast(er.message, true); }
+    }); });
+    App.$$("[data-reab]", el).forEach(function (b) { b.addEventListener("click", async function () {
+      if (!await App.confirmar("¿Reabrir a esta persona?", "Conserva lo ya respondido y el tiempo vuelve a empezar al reanudar. Si lo necesitas, genera de nuevo su enlace.", "Reabrir")) return;
+      try { await rpc("sgsst_psico_reabrir", { p_participante: b.dataset.reab }); App.toast("Reabierto."); App.recargar(); } catch (er) { App.toast(er.message, true); }
+    }); });
+    App.$$("[data-jefe]", el).forEach(function (b) { b.addEventListener("click", async function () { try { await rpc("sgsst_psico_marcar_sin_jefe", { p_participante: b.dataset.jefe, p_valor: b.dataset.v === "1" }); App.toast("Actualizado."); App.recargar(); } catch (er) { App.toast(er.message, true); } }); });
+    async function enlaces(regen) {
+      try { var rows = await rpc("sgsst_psico_emitir_enlaces", { p_aplicacion: a.id, p_regenerar: !!regen }); modalEnlaces(rows || [], a); } catch (er) { App.toast(er.message, true); }
+    }
+    var be = App.$("#b-enl", el); if (be) be.addEventListener("click", function () { enlaces(false); });
+    var br = App.$("#b-enl-r", el); if (br) br.addEventListener("click", async function () { if (await App.confirmar("¿Regenerar todos los enlaces?", "Los enlaces anteriores dejan de funcionar y tendrás que enviar los nuevos a quienes no hayan terminado.", "Regenerar")) enlaces(true); });
+  }
+  function modalEnlaces(rows, a) {
+    var cuerpo = rows.length ? App.alerta("prox", "Guarda o envía los enlaces ahora", " Por seguridad solo se muestran una vez. Cada enlace es personal y permite responder sin cuenta.") +
+      '<div class="tabla-wrap"><table><thead><tr><th scope="col">Persona</th><th scope="col">Enlace personal</th></tr></thead><tbody>' + rows.map(function (r, i) { var u = urlEnlace(r.token); return "<tr><td><strong>" + esc(r.colaborador) + '</strong><div class="sec peq">Forma ' + esc(r.forma) + " · " + esc(r.documento || "") + '</div></td><td><div class="enlace"><label class="solo-lectores" for="en-' + i + '">Enlace de ' + esc(r.colaborador) + '</label><input id="en-' + i + '" readonly value="' + esc(u) + '"><button class="btn btn-peq" type="button" data-cp="' + i + '">Copiar</button></div></td></tr>'; }).join("") + "</tbody></table></div>"
+      : App.vacio("No hay enlaces nuevos por generar", "Todos los participantes en línea que no han terminado ya tienen enlace. Usa «Regenerar todos» si necesitas verlos de nuevo.");
+    var d = App.modal({ titulo: "Enlaces de acceso", cuerpo: cuerpo, guardar: rows.length ? "Descargar CSV" : false, cancelar: "Cerrar", alGuardar: function () {
+      var csv = "Persona;Documento;Forma;Enlace\n" + rows.map(function (r) { return [r.colaborador, r.documento || "", r.forma, urlEnlace(r.token)].map(function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; }).join(";"); }).join("\n");
+      App.descargar("enlaces-" + String(a.nombre).replace(/[^\w]+/g, "-").toLowerCase() + ".csv", "﻿" + csv, "text/csv;charset=utf-8"); return false;
+    } });
+    App.$$("[data-cp]", d).forEach(function (b) { b.addEventListener("click", function () { var inp = App.$("#en-" + b.dataset.cp, d); inp.select(); try { navigator.clipboard.writeText(inp.value); } catch (_) { document.execCommand("copy"); } App.toast("Enlace copiado."); }); });
+    d.addEventListener("close", function () { App.recargar(); });
+  }
+
+  // ---------------------------------------------------------------- sesiones asistidas
+  async function tAsistida(el, a, partId) {
+    if (!esPsi()) { el.innerHTML = '<div class="panel">' + App.vacio("Las sesiones asistidas las dirige el psicólogo", "El psicólogo lee cada pregunta en voz alta y registra la respuesta de la persona. Tú puedes ver cuántas sesiones van en la pestaña Avance.") + "</div>"; return; }
+    var sb = App.sb;
+    if (partId) {
+      var cols = await App.mapaColaboradores();
+      el.innerHTML = '<p><a href="#/psicosocial/' + esc(a.id) + '/asistida">← Sesiones asistidas</a></p><div class="ps-embebido" id="ps-emb"></div>';
+      window.PsicoCuestionario.montar(App.$("#ps-emb", el), { modo: "asistida", iconos: "iconos.svg", volver: function () { App.ir("#/psicosocial/" + a.id + "/asistida"); },
+        leer: function () { return rpc("sgsst_psico_asistida_leer", { p_participante: partId }); }, accion: function (ac, d) { return rpc("sgsst_psico_asistida", { p_participante: partId, p_accion: ac, p_datos: d || {} }); } });
+      return;
+    }
+    var parts = await App.q(sb.from("sgsst_psico_participantes").select("id,colaborador_id,forma,estado").eq("aplicacion_id", a.id).eq("modalidad", "asistida")) || [], cols2 = await App.mapaColaboradores();
+    var h = '<div class="cab" style="margin-bottom:.75rem"><div><h2>Sesiones asistidas</h2><p class="sec peq" style="margin:.25rem 0 0">Para quien no puede responder solo (Tabla 20 del manual: baja escolaridad o preferencia). Lees cada pregunta en voz alta, sin parafrasear, y registras la respuesta. Antes, la persona firma el consentimiento escrito.</p></div></div>';
+    if (a.estado !== "en_curso") h += App.alerta("info", a.estado === "borrador" ? "La aplicación aún no está en curso" : "La aplicación está cerrada", a.estado === "borrador" ? " Inícialas desde el encabezado para poder registrar sesiones." : "");
+    h += parts.length ? '<div class="panel sin-pad"><div class="tabla-wrap"><table><thead><tr><th scope="col">Persona</th><th scope="col">Forma</th><th scope="col">Estado</th><th scope="col"><span class="solo-lectores">Acción</span></th></tr></thead><tbody>' + parts.map(function (p) {
+      var fin = p.estado === "completo" || p.estado === "no_acepta" || p.estado === "vencido";
+      return "<tr><td><strong>" + esc(cols2[p.colaborador_id] || "Colaborador") + "</strong></td><td>" + p.forma + "</td><td>" + chip(EST_PART, p.estado) + '</td><td><a class="btn btn-peq' + (!fin && a.estado === "en_curso" ? " btn-primario" : "") + '" href="#/psicosocial/' + esc(a.id) + "/asistida/" + esc(p.id) + '">' + (p.estado === "pendiente" ? "Iniciar sesión" : fin ? "Ver estado" : "Continuar sesión") + "</a></td></tr>"; }).join("") + "</tbody></table></div></div>"
+      : '<div class="panel">' + App.vacio("Nadie tiene modalidad asistida", "En Participantes, elige «Asistida por el psicólogo» al asignar a quien lo necesite.", '<a class="btn" href="#/psicosocial/' + esc(a.id) + '/participantes">Ir a Participantes</a>') + "</div>";
+    el.innerHTML = h;
+  }
+
+  // ---------------------------------------------------------------- resultados agregados
+  function celdasNivel(r) {
+    if (r.suprimido) return '<td colspan="5">' + (r.nota === "items_no_disponibles" ? App.chip("c-neutro", "Sin calcular: faltan ítems en el catálogo", "info") : App.chip("c-neutro", "Menos de 5 personas: no se muestra", "lock")) + "</td>";
+    return [r.sin_riesgo, r.bajo, r.medio, r.alto, r.muy_alto].map(function (n) { return '<td class="num">' + n + "</td>"; }).join("");
+  }
+  function tablaAgregada(rows) {
+    var porC = {}, orden = []; rows.forEach(function (r) { if (!porC[r.cuestionario]) { porC[r.cuestionario] = []; orden.push(r.cuestionario); } porC[r.cuestionario].push(r); });
+    return orden.map(function (c) {
+      var es = c === "estres";
+      return "<h3 style=\"margin:1rem 0 .4rem\">" + esc(CUEST[c] || c) + '</h3><div class="tabla-wrap"><table><thead><tr><th scope="col">Dimensión, dominio o total</th><th scope="col" class="num">Personas</th><th scope="col" class="num">Promedio (0 a 100)</th><th scope="col" class="num">' + (es ? "Muy bajo" : "Sin riesgo") + '</th><th scope="col" class="num">Bajo</th><th scope="col" class="num">Medio</th><th scope="col" class="num">Alto</th><th scope="col" class="num">Muy alto</th></tr></thead><tbody>' +
+        porC[c].map(function (r) { return "<tr><td>" + (r.tipo === "dimension" ? esc(r.nombre) : "<strong>" + esc(r.nombre) + "</strong>") + '</td><td class="num">' + (r.suprimido ? "—" : r.n) + '</td><td class="num">' + (r.suprimido ? "—" : App.fmtNum(r.promedio, 1)) + "</td>" + celdasNivel(r) + "</tr>"; }).join("") + "</tbody></table></div>";
+    }).join("");
+  }
+  async function tResultados(el, a) {
+    var grupo = "ninguno";
+    async function pintar() {
+      var rows = await rpc("sgsst_psico_resultados_agregados", { p_aplicacion: a.id, p_agrupar: grupo }) || [];
+      var porG = {}, ord = []; rows.forEach(function (r) { if (!porG[r.grupo]) { porG[r.grupo] = []; ord.push(r.grupo); } porG[r.grupo].push(r); });
+      var h = '<div class="cab" style="margin-bottom:.75rem"><div><h2>Resultados agregados</h2><p class="sec peq" style="margin:.25rem 0 0">Suman solo a quienes completaron. Los grupos de menos de 5 personas no se muestran, para proteger el anonimato. Mayor puntaje = mayor riesgo (o más síntomas de estrés).</p></div><div class="acciones"><div class="campo"><label for="c-agr">Agrupar</label><select id="c-agr">' + AGRUPAR.map(function (g) { return '<option value="' + g[0] + '"' + (g[0] === grupo ? " selected" : "") + ">" + g[1] + "</option>"; }).join("") + "</select></div>" + (rows.length ? '<button class="btn" type="button" id="b-csv">' + App.icono("download") + " Descargar CSV</button>" : "") + "</div></div>";
+      h += ord.length ? ord.map(function (g) { return '<section class="panel" style="margin-bottom:1rem"><h2>' + esc(g) + "</h2>" + tablaAgregada(porG[g]) + "</section>"; }).join("") : '<div class="panel">' + App.vacio("Aún no hay resultados", "Aparecen cuando las personas terminan sus cuestionarios y quedan calificados.") + "</div>";
+      el.innerHTML = h;
+      App.$("#c-agr", el).addEventListener("change", function (ev) { grupo = ev.target.value; pintar().catch(function (er) { App.errorPanel(el, er, pintar); }); });
+      var bc = App.$("#b-csv", el); if (bc) bc.addEventListener("click", function () {
+        var csv = "Grupo;Cuestionario;Tipo;Nombre;Personas;Promedio;Sin riesgo/Muy bajo;Bajo;Medio;Alto;Muy alto;Nota\n" + rows.map(function (r) { return [r.grupo, r.cuestionario, r.tipo, r.nombre, r.n == null ? "" : r.n, r.promedio == null ? "" : String(r.promedio).replace(".", ","), r.sin_riesgo == null ? "" : r.sin_riesgo, r.bajo == null ? "" : r.bajo, r.medio == null ? "" : r.medio, r.alto == null ? "" : r.alto, r.muy_alto == null ? "" : r.muy_alto, r.nota || ""].map(function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; }).join(";"); }).join("\n");
+        App.descargar("resultados-agregados.csv", "﻿" + csv, "text/csv;charset=utf-8");
+      });
+    }
+    await pintar();
+  }
+
+  // ---------------------------------------------------------------- informe colectivo
+  function docInforme(inf, firmante) {
+    var c = inf.contenido || {}, em = c.empresa || {}, ap = c.aplicacion || {}, av = c.avance || {}, rs = c.resultados || {};
+    var h = '<article class="doc panel" aria-label="Informe psicosocial"><h1>Informe colectivo de factores de riesgo psicosocial</h1><p class="sec">' + esc(em.razon_social) + " · NIT " + esc(em.nit) + " · Generado el " + App.fechaHora(c.generado_en) + "</p>";
+    h += "<h2>1. Aplicación</h2><dl>" + [["Nombre", ap.nombre], ["Periodo", ap.periodo], ["Fechas", App.fecha(ap.fecha_inicio) + " a " + App.fecha(ap.fecha_cierre)], ["Cuestionarios", (ap.cuestionarios || []).map(function (x) { return CUEST[x]; }).join(", ")], ["Marco", "Resolución 2646 de 2008; Batería de instrumentos para la evaluación de factores de riesgo psicosocial (Ministerio de la Protección Social y Pontificia Universidad Javeriana, 2010)"]].map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1] || "—") + "</dd>"; }).join("") + "</dl>";
+    h += "<h2>2. Participación</h2><p>" + esc(av.completo || 0) + " de " + esc(av.total || 0) + " personas completaron (" + pct(av.completo || 0, av.total || 0) + "%). Pendientes: " + esc(av.pendiente || 0) + "; en curso: " + esc((av.en_curso || 0) + (av.consentimiento || 0)) + "; tiempo vencido: " + esc(av.vencido || 0) + "; no aceptaron: " + esc(av.no_acepta || 0) + ".</p>";
+    h += "<h2>3. Resultados por forma del cuestionario</h2>" + (rs.general && rs.general.length ? tablaAgregada(rs.general.map(function (r) { return Object.assign({}, r, { nombre: r.grupo + ": " + r.nombre }); })) : "<p>Aún no hay resultados calificados.</p>");
+    h += "<h2>4. Dominios y totales por área</h2>" + (rs.por_area && rs.por_area.length ? tablaAgregada(rs.por_area.map(function (r) { return Object.assign({}, r, { nombre: r.grupo + ": " + r.nombre }); })) : "<p>Sin datos por área.</p>");
+    h += "<h2>5. Dominios y totales por tipo de cargo</h2>" + (rs.por_tipo_cargo && rs.por_tipo_cargo.length ? tablaAgregada(rs.por_tipo_cargo.map(function (r) { return Object.assign({}, r, { nombre: r.grupo + ": " + r.nombre }); })) : "<p>Sin datos por tipo de cargo.</p>");
+    h += "<h2>6. Notas metodológicas</h2><ul><li>Los resultados individuales son reservados (Ley 1090 de 2006). Este informe presenta solo grupos de " + esc(c.minimo_grupo || 5) + " o más personas; los demás se omiten.</li><li>Puntaje transformado de 0 a 100 con un decimal; mayor puntaje significa mayor riesgo. Niveles según los baremos del manual (sin riesgo, bajo, medio, alto, muy alto). En el estrés se usan los niveles muy bajo a muy alto.</li><li>Las dimensiones con ítems sin responder se invalidan según las reglas del manual y no entran en los promedios.</li></ul>";
+    h += '<div class="firma-bloque"><p style="margin:0 0 2.2rem">Revisó y aprobó:</p><strong>Psicólogo(a) especialista en salud ocupacional</strong><br>Licencia No. ____' + (inf.estado === "firmado" ? '<br><span class="sec">Firmado electrónicamente el ' + App.fechaHora(inf.firmado_en) + (firmante ? " por " + esc(firmante) : "") + '</span><br><span class="sec peq tab" style="word-break:break-all">SHA-256: ' + esc(inf.hash_sha256 || "") + "</span>" : "") + "</div></article>";
+    return h;
+  }
+  async function tInforme(el, a, infId) {
+    var sb = App.sb, emp = App.empresaId();
+    if (infId) return detalleInforme(el, a, infId);
+    var rows = (await App.q(sb.from("sgsst_informes").select("id,periodo,estado,creado_en,firmado_en,contenido").eq("empresa_id", emp).eq("tipo", "psicosocial").order("creado_en", { ascending: false }).limit(200)) || []).filter(function (r) { return r.contenido && r.contenido.aplicacion_id === a.id; });
+    var lider = App.puedeEscribir();
+    var h = '<div class="cab" style="margin-bottom:.75rem"><div><h2>Informe colectivo</h2><p class="sec peq" style="margin:.25rem 0 0">Sin datos individuales. Flujo: borrador, listo para firma y firma del psicólogo; un informe firmado no se puede modificar.</p></div><div class="acciones">' + (lider ? '<button class="btn btn-primario" type="button" id="b-gen">' + App.icono("plus") + " Generar borrador</button>" : "") + "</div></div>";
+    h += rows.length ? '<div class="panel sin-pad"><div class="tabla-wrap"><table><thead><tr><th scope="col">Informe</th><th scope="col">Creado</th><th scope="col">Estado</th><th scope="col">Firmado</th><th scope="col"><span class="solo-lectores">Abrir</span></th></tr></thead><tbody>' + rows.map(function (r) { return "<tr><td><strong>Informe colectivo " + esc(r.periodo || "") + "</strong></td><td>" + App.fechaHora(r.creado_en) + "</td><td>" + chip(EST_INF, r.estado) + "</td><td>" + (r.firmado_en ? App.fechaHora(r.firmado_en) : "—") + '</td><td><a class="btn btn-peq" href="#/psicosocial/' + esc(a.id) + "/informe/" + esc(r.id) + '">Abrir</a></td></tr>'; }).join("") + "</tbody></table></div></div>"
+      : '<div class="panel">' + App.vacio("Aún no hay informes", lider ? "Genera el borrador con los resultados agregados actuales. Después lo envías a firma del psicólogo." : "Cuando el líder genere un informe aparecerá aquí.") + "</div>";
+    el.innerHTML = h;
+    var b = App.$("#b-gen", el); if (b) b.addEventListener("click", async function () {
+      b.disabled = true;
+      try { var c = await rpc("sgsst_psico_contenido_informe", { p_aplicacion: a.id }); var f = await App.q(sb.from("sgsst_informes").insert({ empresa_id: emp, tipo: "psicosocial", periodo: a.periodo || a.nombre, estado: "borrador", contenido: c }).select().single()); App.toast("Borrador generado."); App.ir("#/psicosocial/" + a.id + "/informe/" + f.id); }
+      catch (er) { App.toast(er.message, true); b.disabled = false; }
+    });
+  }
+  async function detalleInforme(el, a, id) {
+    var sb = App.sb, inf = await App.q(sb.from("sgsst_informes").select("*").eq("id", id).eq("empresa_id", App.empresaId()).eq("tipo", "psicosocial").maybeSingle());
+    if (!inf) { el.innerHTML = '<div class="panel">' + App.vacio("No encontramos este informe", "Puede que lo hayan eliminado.", '<a class="btn" href="#/psicosocial/' + esc(a.id) + '/informe">Volver a informes</a>') + "</div>"; return; }
+    var psi = App.tieneRol("psicologo"), lider = App.puedeEscribir(), firmante = null, integridad = "";
+    if (inf.estado === "firmado") {
+      try { var m = await sb.from("sgsst_miembros").select("nombre").eq("user_id", inf.firmado_por).limit(1); firmante = m.data && m.data[0] && m.data[0].nombre; } catch (_) {}
+      var calc = await App.sha256(App.canonico(inf.contenido));
+      integridad = calc === inf.hash_sha256 ? App.alerta("ok", "Integridad verificada", "El contenido coincide con la huella SHA-256 registrada al firmar.") : App.alerta("crit", "El contenido no coincide con la firma", "El informe cambió después de firmarse. No lo uses como soporte y avisa a PascalIA.");
+    }
+    var h = '<div class="cab no-imprimir"><div><p style="margin:0"><a href="#/psicosocial/' + esc(a.id) + '/informe">← Informes</a></p><h2>Informe colectivo ' + esc(inf.periodo || "") + "</h2><p>" + chip(EST_INF, inf.estado) + '</p></div><div class="acciones"><button class="btn" type="button" id="b-imp">' + App.icono("printer") + " Imprimir o guardar PDF</button>" +
+      (lider && (inf.estado === "borrador" || inf.estado === "rechazado") ? '<button class="btn btn-primario" type="button" id="b-envia">Enviar a firma</button>' : "") +
+      (psi && inf.estado === "listo_para_firma" ? '<button class="btn btn-primario" type="button" id="b-firma">Firmar</button><button class="btn" type="button" id="b-dev">Devolver con observaciones</button>' : "") + "</div></div>";
+    if (inf.estado === "rechazado" && inf.observaciones_revision) h += '<div class="no-imprimir">' + App.alerta("crit", "El psicólogo devolvió el informe", inf.observaciones_revision) + "</div>";
+    if (inf.estado === "listo_para_firma" && !psi) h += '<div class="no-imprimir">' + App.alerta("info", "Esperando la firma del psicólogo", "Aquí verás cuando lo firme o lo devuelva con observaciones.") + "</div>";
+    el.innerHTML = h + '<div class="no-imprimir">' + integridad + "</div>" + docInforme(inf, firmante);
+    async function cambiar(campos, msg) { try { await App.q(sb.from("sgsst_informes").update(campos).eq("id", inf.id)); App.toast(msg); App.recargar(); } catch (er) { App.toast(er.message, true); } }
+    App.$("#b-imp", el).addEventListener("click", function () { window.print(); });
+    var be = App.$("#b-envia", el); if (be) be.addEventListener("click", function () { cambiar({ estado: "listo_para_firma", observaciones_revision: null }, "Enviado a firma."); });
+    var bf = App.$("#b-firma", el); if (bf) bf.addEventListener("click", async function () {
+      if (!await App.confirmar("¿Firmar este informe?", "Se calcula la huella SHA-256 del contenido y queda registrada con tu usuario y la fecha. Después el informe no se puede modificar.", "Firmar")) return;
+      var hash = await App.sha256(App.canonico(inf.contenido)); cambiar({ estado: "firmado", firmado_por: App.st.user.id, firmado_en: new Date().toISOString(), hash_sha256: hash }, "Informe firmado.");
+    });
+    var bd = App.$("#b-dev", el); if (bd) bd.addEventListener("click", function () {
+      App.modal({ titulo: "Devolver con observaciones", cuerpo: App.campo({ id: "obs", etq: "Observaciones para el líder", tipo: "textarea", req: true, ayuda: "Explica qué debe corregir para que puedas firmarlo." }), guardar: "Devolver",
+        alGuardar: async function (f) { if (!App.validar(f)) return false; await App.q(sb.from("sgsst_informes").update({ estado: "rechazado", observaciones_revision: App.leer(f).obs }).eq("id", inf.id)); App.toast("Informe devuelto."); App.recargar(); } });
+    });
+  }
+
+  App.registrar("psicosocial", { titulo: "Psicosocial", async render(el, args) { if (!App.puedeVerPsico()) { el.innerHTML = '<div class="panel">' + App.vacio("Esta sección no está disponible para tu rol", "El módulo psicosocial lo ven el líder, el gerente, el psicólogo y el auditor de la empresa.") + "</div>"; return; } if (args[0]) return detalle(el, args[0], args[1], args[2]); return lista(el); } });
+})();
