@@ -104,6 +104,13 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { padding: 0
 .opcion:hover { border-color: #8F897A; } .opcion:has(input:checked) { border-color: #1F1F1F; background: #FFF8DF; }
 .opcion input { margin-top: .2rem; width: auto; } .opcion strong { display: block; font-size: var(--t1); } .opcion span { font-size: var(--t0); color: var(--sec); }
 
+/* Seguridad de la cuenta */
+.seg { display: grid; gap: .9rem; max-width: 40rem; } .seg p { margin: 0; } .seg-cab { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.seg-pasos { margin: 0; padding-left: 1.25rem; display: grid; gap: 1.5rem; } .seg-pasos li::marker { font-weight: 700; } .seg-pasos li > * + *, #s-form > * + * { margin-top: .7rem; } .seg-pasos h3 { font-size: var(--t2); }
+.seg-qr { display: block; width: 12.5rem; height: 12.5rem; background: #fff; border: 1px solid var(--linea); border-radius: var(--r-c); padding: .5rem; }
+.seg-clave { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; } .seg-clave code { font-size: var(--t1); overflow-wrap: anywhere; user-select: all; background: var(--lateral); padding: .45rem .65rem; border-radius: var(--r-c); }
+#s-form .campo { max-width: 14rem; } .seg-movil { display: none; } @media (pointer: coarse) { .seg-movil { display: block; } .seg-pc { display: none; } }
+
 /* Tablas */
 .tabla-wrap { overflow-x: auto; position: relative; }
 table { width: 100%; border-collapse: collapse; font-size: var(--t1); font-variant-numeric: tabular-nums; }
