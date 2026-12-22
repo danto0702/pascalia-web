@@ -353,36 +353,47 @@
       aviso(r.error ? App.msgError(r.error) : "Si el correo está registrado, te enviamos un enlace para crear una contraseña nueva.", r.error ? "crit" : "ok");
     });
   }
+  var DP = window.SgsstDosPasos;
+  // Segundo paso del ingreso: la sesión ya existe, pero la base no entrega datos hasta escribir el código.
+  function pedirCodigo() {
+    if ($("#f-codigo")) return; // al volver de la app autenticadora no se borra lo escrito
+    pantalla('<main class="login-pag" id="contenido"><form class="login-caja panel" id="f-codigo" novalidate><div class="logo">Integral SGSST <small>by PascalIA</small></div><h1>Verifica que eres tú</h1><p class="sec">Ingresas como <strong>' + esc(App.st.user.email) + '</strong>.</p><div id="l-msg" aria-live="polite"></div>' +
+      App.campo({ id: "codigo", etq: "Código de verificación", req: true, ayuda: "Escribe los 6 dígitos que muestra tu app autenticadora.", attrs: 'inputmode="numeric" autocomplete="one-time-code" maxlength="7"' }) +
+      '<button class="btn btn-primario" type="submit">Verificar</button><button class="linkbtn" type="button" id="b-otra">Usar otra cuenta</button><p class="peq sec" style="margin:0">¿Perdiste tu app autenticadora? Escríbenos a <a href="mailto:' + esc(CFG.CONTACTO) + '">' + esc(CFG.CONTACTO) + '</a>.</p></form></main>');
+    var c = $("#c-codigo"), b = $('#f-codigo [type="submit"]'); c.focus();
+    function aviso(t) { $("#l-msg").innerHTML = App.alerta("crit", t); }
+    $("#b-otra").addEventListener("click", async function () { await App.sb.auth.signOut({ scope: "local" }); location.reload(); });
+    $("#f-codigo").addEventListener("submit", async function (ev) {
+      ev.preventDefault(); var cod = c.value.replace(/\D/g, "");
+      if (cod.length !== 6) { aviso("Escribe los 6 dígitos de tu app autenticadora."); c.focus(); return; }
+      b.disabled = true; b.textContent = "Verificando…";
+      try { await DP.verificar(App.sb, cod); var s = await App.sb.auth.getSession(); if (!s.data.session) return login("Tu sesión venció. Ingresa de nuevo."); return entrar(s.data.session, true); }
+      catch (e) { if (DP.esCodigoMalo(e)) { aviso(DP.CODIGO_MALO); c.value = ""; } else aviso(App.msgError(e)); b.disabled = false; b.textContent = "Verificar"; c.focus(); }
+    });
+  }
   function nuevaClave() {
     if ($("#f-clave")) return; // el evento y el arranque pueden pedir esta pantalla a la vez
     pantalla('<main class="login-pag" id="contenido"><form class="login-caja panel" id="f-clave" novalidate><div class="logo">Integral SGSST <small>by PascalIA</small></div><h1>Crea tu contraseña nueva</h1><div id="l-msg" aria-live="polite"></div><div id="caja-codigo" hidden>' +
       App.campo({ id: "codigo", etq: "Código de verificación", req: true, ayuda: "Tu cuenta tiene verificación en dos pasos. Escribe los 6 dígitos que muestra tu app autenticadora.", attrs: 'inputmode="numeric" autocomplete="one-time-code" maxlength="7"' }) + "</div>" +
       App.campo({ id: "nueva", etq: "Contraseña nueva", tipo: "password", req: true, ayuda: "Mínimo 8 caracteres.", attrs: 'minlength="8" autocomplete="new-password"' }) + '<button class="btn btn-primario" type="submit">Guardar contraseña</button></form></main>');
-    var mfa = App.sb.auth.mfa, caja = $("#caja-codigo"), b = $('#f-clave [type="submit"]');
+    var caja = $("#caja-codigo"), b = $('#f-clave [type="submit"]');
     function aviso(t) { $("#l-msg").innerHTML = App.alerta("crit", t); }
-    async function faltaCodigo() { var n = await mfa.getAuthenticatorAssuranceLevel(); return !n.error && n.data.nextLevel === "aal2" && n.data.currentLevel !== "aal2"; }
-    async function verificarCodigo(cod) {
-      var l = await mfa.listFactors(); if (l.error) throw l.error;
-      var ult = null;
-      for (var k = 0; k < l.data.totp.length; k++) { var r = await mfa.challengeAndVerify({ factorId: l.data.totp[k].id, code: cod }); if (!r.error) return; ult = r.error; }
-      throw ult || new Error("No encontramos tu app autenticadora. Escríbenos a " + CFG.CONTACTO + ".");
-    }
     // Fuera del evento de sesión: consultar Supabase dentro de él lo bloquea.
-    setTimeout(function () { faltaCodigo().then(function (si) { if (si) caja.hidden = false; }).catch(function () {}); }, 0);
+    setTimeout(function () { DP.falta(App.sb).then(function (si) { if (si) caja.hidden = false; }).catch(function () {}); }, 0);
     $("#f-clave").addEventListener("submit", async function (ev) {
       ev.preventDefault(); var v = $("#c-nueva").value, cod = $("#c-codigo").value.replace(/\D/g, "");
       if (!caja.hidden && cod.length !== 6) { aviso("Escribe los 6 dígitos de tu app autenticadora."); $("#c-codigo").focus(); return; }
       if (v.length < 8) { aviso("La contraseña debe tener al menos 8 caracteres."); $("#c-nueva").focus(); return; }
       b.disabled = true; b.textContent = "Guardando…";
       try {
-        if (await faltaCodigo()) {
+        if (await DP.falta(App.sb)) {
           if (caja.hidden) { caja.hidden = false; $("#c-codigo").focus(); throw new Error("Escribe también el código de tu app autenticadora."); }
-          await verificarCodigo(cod);
+          await DP.verificar(App.sb, cod);
         }
         var r = await App.sb.auth.updateUser({ password: v }); if (r.error) throw r.error;
         history.replaceState(null, "", location.pathname + "#/inicio"); location.reload();
       } catch (e) {
-        if (e.code === "mfa_verification_failed" || /invalid totp/i.test(e.message)) { aviso("El código no es correcto o ya venció. Escribe el que muestra ahora tu app autenticadora."); $("#c-codigo").value = ""; $("#c-codigo").focus(); }
+        if (DP.esCodigoMalo(e)) { aviso(DP.CODIGO_MALO); $("#c-codigo").value = ""; $("#c-codigo").focus(); }
         else if (e.code === "same_password") aviso("La contraseña nueva debe ser distinta de la anterior.");
         else aviso(App.msgError(e));
         b.disabled = false; b.textContent = "Guardar contraseña";
@@ -390,10 +401,11 @@
     });
   }
 
-  async function entrar(sesion) {
-    if (App.st.entrando) return; App.st.entrando = true;
+  async function entrar(sesion, verificada) {
+    if (App.st.entrando || (!verificada && $("#f-codigo"))) return; App.st.entrando = true;
     App.st.user = sesion.user; App.st.listo = false;
     pantalla('<div class="login-pag" id="contenido">' + App.skeleton(4) + "</div>");
+    if (!verificada && await DP.falta(App.sb).catch(function () { return false; })) { App.st.entrando = false; return pedirCodigo(); }
     try {
       var admin = await App.sb.rpc("sgsst_es_admin"); App.st.admin = admin.data === true;
       App.st.miembros = await App.q(App.sb.from("sgsst_miembros").select("empresa_id,user_id,rol,nombre,activo").eq("user_id", sesion.user.id).eq("activo", true)) || [];
