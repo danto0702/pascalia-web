@@ -242,7 +242,7 @@
       t.dataset.fichas = ""; t.setAttribute("role", "table");
       var ths = $$("thead th", t).map(function (th) { return $(".solo-lectores", th) ? "" : th.textContent.trim(); });
       $$("thead, tbody", t).forEach(function (x) { x.setAttribute("role", "rowgroup"); });
-      $$("tr", t).forEach(function (tr) { tr.setAttribute("role", "row"); Array.prototype.forEach.call(tr.children, function (c, k) { c.setAttribute("role", c.tagName === "TH" ? "columnheader" : "cell"); if (c.tagName === "TD" && k > 0 && ths[k]) c.dataset.t = ths[k]; }); });
+      $$("tr", t).forEach(function (tr) { tr.setAttribute("role", "row"); Array.prototype.forEach.call(tr.children, function (c, k) { c.setAttribute("role", c.tagName === "TH" ? "columnheader" : "cell"); if (c.tagName === "TD" && k > 0 && ths[k]) c.dataset.t = c.dataset.rotulo || ths[k]; }); });
     });
   }
   App.ruta = function () { var p = location.hash.replace(/^#\/?/, "").split("?")[0].split("/"); return { id: p[0] || "inicio", args: p.slice(1) }; };

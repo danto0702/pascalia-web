@@ -96,7 +96,7 @@
     if (!t) h += '<div class="panel">' + App.vacio("Aún no hay participantes", "Asigna colaboradores en la pestaña Participantes.", '<a class="btn btn-primario" href="#/psicosocial/' + esc(a.id) + '/participantes">Asignar participantes</a>') + "</div>";
     else h += '<div class="rejilla"><section class="panel" aria-labelledby="h-av"><h2 id="h-av">Estado de las respuestas</h2><ul class="avance-lista">' + fila("Completaron", v.completo) + fila("En curso o con consentimiento", (v.en_curso || 0) + (v.consentimiento || 0)) + fila("Sin empezar", v.pendiente) + fila("Tiempo vencido", v.vencido) + fila("No aceptaron participar", v.no_acepta) + "</ul></section>" +
       '<section class="panel" aria-labelledby="h-md"><h2 id="h-md">Cómo responden</h2><ul class="lista"><li><span>En línea</span><strong>' + v.en_linea + "</strong></li><li><span>Sesión asistida</span><strong>" + v.asistida + "</strong></li><li><span>Forma A (jefaturas, profesionales y técnicos)</span><strong>" + v.forma_a + "</strong></li><li><span>Forma B (auxiliares y operarios)</span><strong>" + v.forma_b + "</strong></li></ul></section></div>";
-    h += App.alerta("info", "Confidencialidad", " Por la Ley 1090 de 2006 aquí solo ves conteos. Las respuestas y los resultados individuales los conoce únicamente el psicólogo; tú recibes resultados por grupos de 5 personas o más.");
+    h += App.alerta("info", "Confidencialidad", " Por la Ley 1090 de 2006 aquí solo ves conteos. Las respuestas y los resultados individuales los conoce únicamente el psicólogo; tú recibes resultados por grupos de 5 personas o más cuando se cierra la aplicación.");
     el.innerHTML = h;
   }
 
@@ -187,7 +187,7 @@
 
   // ---------------------------------------------------------------- resultados agregados
   function celdasNivel(r) {
-    if (r.suprimido) return '<td colspan="5">' + (r.nota === "items_no_disponibles" ? App.chip("c-neutro", "Sin calcular: faltan ítems en el catálogo", "info") : App.chip("c-neutro", "Menos de 5 personas: no se muestra", "lock")) + "</td>";
+    if (r.suprimido) return '<td colspan="5" class="oculto-n" data-rotulo="Niveles">' + (r.nota === "items_no_disponibles" ? App.chip("c-neutro", "Sin calcular: faltan ítems en el catálogo", "info") : App.chip("c-neutro", r.nota === "grupo_deducible" ? "No se muestra: permitiría deducir el resultado de alguien" : "Menos de 5 personas: no se muestra", "lock")) + "</td>";
     return [r.sin_riesgo, r.bajo, r.medio, r.alto, r.muy_alto].map(function (n) { return '<td class="num">' + n + "</td>"; }).join("");
   }
   function tablaAgregada(rows) {
@@ -199,11 +199,12 @@
     }).join("");
   }
   async function tResultados(el, a) {
+    if (!esPsi() && a.estado !== "cerrada") { el.innerHTML = '<div class="panel">' + App.vacio("Los resultados aparecen al cerrar la aplicación", "Así nadie puede deducir las respuestas de una persona comparando antes y después de que termine. Mientras tanto, revisa cuántas personas van en la pestaña Avance.") + "</div>"; return; }
     var grupo = "ninguno";
     async function pintar() {
       var rows = await rpc("sgsst_psico_resultados_agregados", { p_aplicacion: a.id, p_agrupar: grupo }) || [];
       var porG = {}, ord = []; rows.forEach(function (r) { if (!porG[r.grupo]) { porG[r.grupo] = []; ord.push(r.grupo); } porG[r.grupo].push(r); });
-      var h = '<div class="cab" style="margin-bottom:.75rem"><div><h2>Resultados agregados</h2><p class="sec peq" style="margin:.25rem 0 0">Suman solo a quienes completaron. Los grupos de menos de 5 personas no se muestran, para proteger el anonimato. Mayor puntaje = mayor riesgo (o más síntomas de estrés).</p></div><div class="acciones"><div class="campo"><label for="c-agr">Agrupar</label><select id="c-agr">' + AGRUPAR.map(function (g) { return '<option value="' + g[0] + '"' + (g[0] === grupo ? " selected" : "") + ">" + g[1] + "</option>"; }).join("") + "</select></div>" + (rows.length ? '<button class="btn" type="button" id="b-csv">' + App.icono("download") + " Descargar CSV</button>" : "") + "</div></div>";
+      var h = '<div class="cab" style="margin-bottom:.75rem"><div><h2>Resultados agregados</h2><p class="sec peq" style="margin:.25rem 0 0">Suman solo a quienes completaron. No se muestran los grupos de menos de 5 personas ni los que, comparados con otros, permitirían deducir el resultado de alguien. Mayor puntaje = mayor riesgo (o más síntomas de estrés).</p></div><div class="acciones"><div class="campo"><label for="c-agr">Agrupar</label><select id="c-agr">' + AGRUPAR.map(function (g) { return '<option value="' + g[0] + '"' + (g[0] === grupo ? " selected" : "") + ">" + g[1] + "</option>"; }).join("") + "</select></div>" + (rows.length ? '<button class="btn" type="button" id="b-csv">' + App.icono("download") + " Descargar CSV</button>" : "") + "</div></div>";
       h += ord.length ? ord.map(function (g) { return '<section class="panel" style="margin-bottom:1rem"><h2>' + esc(g) + "</h2>" + tablaAgregada(porG[g]) + "</section>"; }).join("") : '<div class="panel">' + App.vacio("Aún no hay resultados", "Aparecen cuando las personas terminan sus cuestionarios y quedan calificados.") + "</div>";
       el.innerHTML = h;
       App.$("#c-agr", el).addEventListener("change", function (ev) { grupo = ev.target.value; pintar().catch(function (er) { App.errorPanel(el, er, pintar); }); });
@@ -224,7 +225,7 @@
     h += "<h2>3. Resultados por forma del cuestionario</h2>" + (rs.general && rs.general.length ? tablaAgregada(rs.general.map(function (r) { return Object.assign({}, r, { nombre: r.grupo + ": " + r.nombre }); })) : "<p>Aún no hay resultados calificados.</p>");
     h += "<h2>4. Dominios y totales por área</h2>" + (rs.por_area && rs.por_area.length ? tablaAgregada(rs.por_area.map(function (r) { return Object.assign({}, r, { nombre: r.grupo + ": " + r.nombre }); })) : "<p>Sin datos por área.</p>");
     h += "<h2>5. Dominios y totales por tipo de cargo</h2>" + (rs.por_tipo_cargo && rs.por_tipo_cargo.length ? tablaAgregada(rs.por_tipo_cargo.map(function (r) { return Object.assign({}, r, { nombre: r.grupo + ": " + r.nombre }); })) : "<p>Sin datos por tipo de cargo.</p>");
-    h += "<h2>6. Notas metodológicas</h2><ul><li>Los resultados individuales son reservados (Ley 1090 de 2006). Este informe presenta solo grupos de " + esc(c.minimo_grupo || 5) + " o más personas; los demás se omiten.</li><li>Puntaje transformado de 0 a 100 con un decimal; mayor puntaje significa mayor riesgo. Niveles según los baremos del manual (sin riesgo, bajo, medio, alto, muy alto). En el estrés se usan los niveles muy bajo a muy alto.</li><li>Las dimensiones con ítems sin responder se invalidan según las reglas del manual y no entran en los promedios.</li></ul>";
+    h += "<h2>6. Notas metodológicas</h2><ul><li>Los resultados individuales son reservados (Ley 1090 de 2006). Este informe presenta solo grupos de " + esc(c.minimo_grupo || 5) + " o más personas. Se omiten los demás y también los que, comparados con otros, permitirían deducir el resultado de una persona.</li><li>Puntaje transformado de 0 a 100 con un decimal; mayor puntaje significa mayor riesgo. Niveles según los baremos del manual (sin riesgo, bajo, medio, alto, muy alto). En el estrés se usan los niveles muy bajo a muy alto.</li><li>Las dimensiones con ítems sin responder se invalidan según las reglas del manual y no entran en los promedios.</li></ul>";
     h += '<div class="firma-bloque"><p style="margin:0 0 2.2rem">Revisó y aprobó:</p><strong>Psicólogo(a) especialista en salud ocupacional</strong><br>Licencia No. ____' + (inf.estado === "firmado" ? '<br><span class="sec">Firmado electrónicamente el ' + App.fechaHora(inf.firmado_en) + (firmante ? " por " + esc(firmante) : "") + '</span><br><span class="sec peq tab" style="word-break:break-all">SHA-256: ' + esc(inf.hash_sha256 || "") + "</span>" : "") + "</div></article>";
     return h;
   }
@@ -232,10 +233,10 @@
     var sb = App.sb, emp = App.empresaId();
     if (infId) return detalleInforme(el, a, infId);
     var rows = (await App.q(sb.from("sgsst_informes").select("id,periodo,estado,creado_en,firmado_en,contenido").eq("empresa_id", emp).eq("tipo", "psicosocial").order("creado_en", { ascending: false }).limit(200)) || []).filter(function (r) { return r.contenido && r.contenido.aplicacion_id === a.id; });
-    var lider = App.puedeEscribir();
-    var h = '<div class="cab" style="margin-bottom:.75rem"><div><h2>Informe colectivo</h2><p class="sec peq" style="margin:.25rem 0 0">Sin datos individuales. Flujo: borrador, listo para firma y firma del psicólogo; un informe firmado no se puede modificar.</p></div><div class="acciones">' + (lider ? '<button class="btn btn-primario" type="button" id="b-gen">' + App.icono("plus") + " Generar borrador</button>" : "") + "</div></div>";
+    var lider = App.puedeEscribir(), genera = lider && a.estado === "cerrada";
+    var h = '<div class="cab" style="margin-bottom:.75rem"><div><h2>Informe colectivo</h2><p class="sec peq" style="margin:.25rem 0 0">Sin datos individuales. Flujo: borrador, listo para firma y firma del psicólogo; un informe firmado no se puede modificar.</p></div><div class="acciones">' + (genera ? '<button class="btn btn-primario" type="button" id="b-gen">' + App.icono("plus") + " Generar borrador</button>" : "") + "</div></div>";
     h += rows.length ? '<div class="panel sin-pad"><div class="tabla-wrap"><table><thead><tr><th scope="col">Informe</th><th scope="col">Creado</th><th scope="col">Estado</th><th scope="col">Firmado</th><th scope="col"><span class="solo-lectores">Abrir</span></th></tr></thead><tbody>' + rows.map(function (r) { return "<tr><td><strong>Informe colectivo " + esc(r.periodo || "") + "</strong></td><td>" + App.fechaHora(r.creado_en) + "</td><td>" + chip(EST_INF, r.estado) + "</td><td>" + (r.firmado_en ? App.fechaHora(r.firmado_en) : "—") + '</td><td><a class="btn btn-peq" href="#/psicosocial/' + esc(a.id) + "/informe/" + esc(r.id) + '">Abrir</a></td></tr>'; }).join("") + "</tbody></table></div></div>"
-      : '<div class="panel">' + App.vacio("Aún no hay informes", lider ? "Genera el borrador con los resultados agregados actuales. Después lo envías a firma del psicólogo." : "Cuando el líder genere un informe aparecerá aquí.") + "</div>";
+      : '<div class="panel">' + App.vacio("Aún no hay informes", genera ? "Genera el borrador con los resultados agregados actuales. Después lo envías a firma del psicólogo." : lider ? "Primero cierra la aplicación. Después podrás generar el borrador con los resultados por grupos." : "Cuando el líder genere un informe aparecerá aquí.") + "</div>";
     el.innerHTML = h;
     var b = App.$("#b-gen", el); if (b) b.addEventListener("click", async function () {
       b.disabled = true;
