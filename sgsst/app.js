@@ -179,17 +179,74 @@
   // ---------- registro de vistas y router ----------
   App.registrar = function (id, def) { def.id = id; App.vistas[id] = def; if (def.icono) App.orden.push(id); };
   var NAV = [["inicio", "Inicio", "home"], ["plan", "Plan PESV · 24 pasos", "plan"], ["plan-anual", "Plan anual", "calendar"], ["diagnostico", "Diagnóstico", "diag"], ["vehiculos", "Vehículos", "car"], ["conductores", "Conductores", "id"], ["inspecciones", "Inspecciones", "inspect"], ["mantenimiento", "Mantenimiento", "wrench"], ["kilometraje", "Kilometraje mensual", "gauge"], ["capacitacion", "Capacitación", "book"], ["siniestros", "Siniestros", "alert"], ["riesgos", "Riesgos viales", "risk"], ["indicadores", "Indicadores", "chart"], ["informes", "Informes", "file"], ["configuracion", "Configuración", "settings"]];
-  var NAV_INF = ["inicio", "plan", "vehiculos", "inspecciones"];
-  // Grupo propio del módulo psicosocial (después de los ítems del PESV). Convivencia solo se muestra a miembros del comité.
+  // Convivencia solo se muestra a miembros del comité; Psicosocial, según el rol.
   var NAV_PSICO = [["psicosocial", "Psicosocial", "users"], ["convivencia", "Convivencia laboral", "lock"]];
-  var NOMBRE_NAV = {}; NAV.concat(NAV_PSICO).forEach(function (n) { NOMBRE_NAV[n[0]] = n[1]; });
+  var ITEM_NAV = {}, NOMBRE_NAV = {}; NAV.concat(NAV_PSICO).forEach(function (n) { ITEM_NAV[n[0]] = n; NOMBRE_NAV[n[0]] = n[1]; });
+  // El menú se agrupa por momento de trabajo, no por orden de creación de los módulos.
+  var GRUPOS = [
+    ["operar", "Operación diaria", ["inspecciones", "vehiculos", "conductores", "mantenimiento", "kilometraje"]],
+    ["planear", "Planear el PESV", ["plan", "diagnostico", "riesgos", "plan-anual", "capacitacion"]],
+    ["medir", "Medir y reportar", ["siniestros", "indicadores", "informes"]],
+    ["bienestar", "Bienestar laboral", ["psicosocial", "convivencia"]]
+  ];
+  // Accesos de la barra inferior según lo que cada rol usa a diario. El quinto espacio siempre es "Más".
+  var NAV_INF = { base: ["inicio", "plan", "inspecciones", "vehiculos"], psicologo: ["inicio", "psicosocial", "indicadores", "informes"], gerente: ["inicio", "plan", "indicadores", "informes"], auditor: ["inicio", "plan", "indicadores", "informes"] };
+  var CORTO = { plan: "Plan" };
   var ROLES_PSICO = ["lider", "gerente", "psicologo", "especialista_sst", "auditor"];
   App.puedeVerPsico = function () { return App.st.admin || ROLES_PSICO.some(function (r) { return App.tieneRol(r); }); };
+  function enlaceNav(id) { var n = ITEM_NAV[id]; return '<a href="#/' + id + '" data-v="' + id + '">' + App.icono(n[2]) + "<span>" + esc(n[1]) + "</span></a>"; }
+  // Etiqueta partida en letras para animarlas una por una; el lector de pantalla usa el aria-label del enlace.
+  function letras(t) { return '<span class="etq-nav" aria-hidden="true">' + t.split("").map(function (c, i) { return '<b style="--l:' + i + '">' + esc(c) + "</b>"; }).join("") + "</span>"; }
+  function listaNav(ids) { return ids.map(function (id) { return '<li data-item="' + id + '">' + enlaceNav(id) + "</li>"; }).join(""); }
+  function abiertos() { try { return JSON.parse(localStorage.getItem("sgsst_menu")) || null; } catch (_) { return null; } }
+  function abrirGrupo(g, si) { g.classList.toggle("cerrado", !si); $("button", g).setAttribute("aria-expanded", si); }
+  // Lleva el indicador amarillo hasta la sección activa (menú lateral y barra inferior).
+  function moverMarcas(animar) {
+    var sc = $(".lat-scroll"), m = $(".lat-marca"), a = sc && $('a[aria-current="page"]', sc);
+    if (m) {
+      var ver = !!(a && a.offsetParent), antes = m.classList.contains("ver");
+      if (!animar || !antes) m.style.transition = "none";
+      m.classList.toggle("ver", ver);
+      if (ver) { m.style.height = a.offsetHeight + "px"; m.style.transform = "translateY(" + (a.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop) + "px)"; }
+      void m.offsetHeight; m.style.transition = "";
+    }
+    var inf = $(".nav-inf"); if (inf) { var i = $$("a,button", inf).findIndex(function (x) { return x.hasAttribute("aria-current"); }); i = Math.max(i, 0); inf.style.setProperty("--i", i);
+      // Tono del degradado (135°) justo donde queda la joroba: x / (ancho + alto).
+      var x = $$("a,button", inf)[i], w = inf.offsetWidth, hh = inf.offsetHeight; if (x && w) inf.style.setProperty("--t", ((x.offsetLeft + x.offsetWidth / 2) / (w + hh)).toFixed(3)); }
+  }
+  function marcarNav(navId) {
+    $$(".lateral a, .hoja a").forEach(function (a) { if (a.dataset.v === navId) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    var hay = false;
+    $$(".nav-inf a").forEach(function (a) { if (a.dataset.v === navId) { hay = true; a.setAttribute("aria-current", "page"); } else a.removeAttribute("aria-current"); });
+    // Si la sección vive dentro de "Más", el indicador se posa en "Más".
+    var mas = $("#b-mas"); if (mas) { if (hay) mas.removeAttribute("aria-current"); else mas.setAttribute("aria-current", "true"); }
+    $$(".lat-grupo").forEach(function (g) { var act = !!$('a[aria-current="page"]', g); g.classList.toggle("activo", act);
+      // El grupo de la sección actual se abre solo y, si nadie lo abrió a mano, se cierra al salir.
+      if (act && g.classList.contains("cerrado")) { abrirGrupo(g, true); g.dataset.auto = "1"; } else if (!act && g.dataset.auto) { abrirGrupo(g, false); delete g.dataset.auto; } });
+    moverMarcas(true);
+    var a = $('.lat-scroll a[aria-current="page"]'); if (a && a.offsetParent) a.scrollIntoView({ block: "nearest" });
+  }
   App.ajustarNav = function () {
-    var a = $('.lateral a[data-v="psicosocial"]'), c = $('.lateral a[data-v="convivencia"]');
-    if (a) { a.parentNode.hidden = !App.puedeVerPsico(); var sep = $(".lateral .nav-sep"); if (sep) sep.hidden = !App.puedeVerPsico(); }
-    if (c) c.parentNode.hidden = !App.st.convivencia;
+    if (!$("#lateral")) return;
+    var ver = { psicosocial: App.puedeVerPsico(), convivencia: !!App.st.convivencia };
+    Object.keys(ver).forEach(function (k) { $$('[data-item="' + k + '"]').forEach(function (li) { li.hidden = !ver[k]; }); });
+    $$('[data-grupo="bienestar"]').forEach(function (g) { g.hidden = !ver.psicosocial && !ver.convivencia; });
+    var ids = NAV_INF[App.st.rol] || NAV_INF.base, inf = $(".nav-inf");
+    if (inf.dataset.ids !== ids.join()) {
+      inf.dataset.ids = ids.join(); $$("a", inf).forEach(function (a) { a.remove(); });
+      $("#b-mas").insertAdjacentHTML("beforebegin", ids.map(function (id) { var n = ITEM_NAV[id]; return '<a href="#/' + id + '" data-v="' + id + '" aria-label="' + esc(CORTO[id] || n[1]) + '">' + App.icono(n[2]) + letras(CORTO[id] || n[1]) + "</a>"; }).join(""));
+    }
+    marcarNav(App.ruta().id.replace(/^(convivencia).*/, "$1"));
   };
+  // En el celular cada fila de una tabla se lee como ficha: cada celda lleva el nombre de su columna.
+  function etiquetarTablas(raiz) {
+    $$(".tabla-wrap > table:not([data-fichas])", raiz).forEach(function (t) {
+      t.dataset.fichas = ""; t.setAttribute("role", "table");
+      var ths = $$("thead th", t).map(function (th) { return $(".solo-lectores", th) ? "" : th.textContent.trim(); });
+      $$("thead, tbody", t).forEach(function (x) { x.setAttribute("role", "rowgroup"); });
+      $$("tr", t).forEach(function (tr) { tr.setAttribute("role", "row"); Array.prototype.forEach.call(tr.children, function (c, k) { c.setAttribute("role", c.tagName === "TH" ? "columnheader" : "cell"); if (c.tagName === "TD" && k > 0 && ths[k]) c.dataset.t = ths[k]; }); });
+    });
+  }
   App.ruta = function () { var p = location.hash.replace(/^#\/?/, "").split("?")[0].split("/"); return { id: p[0] || "inicio", args: p.slice(1) }; };
   App.ir = function (h) { location.hash = h; };
   var token = 0;
@@ -200,8 +257,7 @@
     var navId = r.id.replace(/^(convivencia).*/, "$1");
     if (!App.st.empresa && r.id !== "empresa-nueva") { if (App.st.admin) { if (location.hash !== "#/empresa-nueva") return App.ir("#/empresa-nueva"); r = { id: "empresa-nueva", args: [] }; v = App.vistas["empresa-nueva"]; } }
     var rolSolo = !App.st.admin && (App.st.rol === "conductor" || App.st.rol === "trabajador");
-    $$(".lateral a, .nav-inf a").forEach(function (a) { if (a.dataset.v === navId) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
-    $(".lateral").classList.remove("abierta"); var bm = $(".btn-menu"); if (bm) bm.setAttribute("aria-expanded", "false");
+    marcarNav(navId); var hj = $("#hoja"); if (hj && hj.open) hj.close();
     var main = $("#contenido"), cont = document.createElement("div"); main.replaceChildren(cont);
     var mi = ++token;
     document.title = (NOMBRE_NAV[r.id] || v.titulo || "Integral SGSST") + " · Integral SGSST";
@@ -212,6 +268,7 @@
     if (mi === token && primera !== true) main.focus({ preventScroll: true });
   }
   App.recargar = function () { enrutar(true); };
+  window.addEventListener("resize", function () { if ($("#lateral")) moverMarcas(false); });
   window.addEventListener("hashchange", function () {
     if (/^#\/demo-nivel/.test(location.hash) !== !!App.demo) return location.reload();
     if (!App.demo) enrutar();
@@ -219,19 +276,30 @@
 
   // ---------- shell y sesión ----------
   function shell() {
-    var nav = NAV.map(function (n) { return '<li><a href="#/' + n[0] + '" data-v="' + n[0] + '">' + App.icono(n[2]) + "<span>" + esc(n[1]) + "</span></a></li>"; }).join("") +
-      '<li class="nav-sep" role="presentation" hidden></li>' + NAV_PSICO.map(function (n) { return '<li hidden><a href="#/' + n[0] + '" data-v="' + n[0] + '">' + App.icono(n[2]) + "<span>" + esc(n[1]) + "</span></a></li>"; }).join("");
-    var inf = NAV_INF.map(function (id) { var n = NAV.filter(function (x) { return x[0] === id; })[0]; return '<a href="#/' + id + '" data-v="' + id + '">' + App.icono(n[2]) + "<span>" + esc(n[1].split(" ")[0]) + "</span></a>"; }).join("");
-    $("#app").innerHTML = '<header class="top"><button class="btn btn-lig btn-menu" type="button" aria-label="Menú" aria-expanded="false" aria-controls="lateral">' + App.icono("menu") + '</button>' +
-      '<a class="logo" href="#/inicio">Integral SGSST <small>by PascalIA</small></a>' +
+    var guardados = abiertos();
+    var lat = '<ul class="lat-solo">' + listaNav(["inicio"]) + "</ul>" + GRUPOS.map(function (g) {
+      var ab = guardados ? guardados.indexOf(g[0]) >= 0 : g[0] === "operar";
+      return '<div class="lat-grupo' + (ab ? "" : " cerrado") + '" data-grupo="' + g[0] + '"><button type="button" aria-expanded="' + ab + '" aria-controls="lg-' + g[0] + '"><span>' + g[1] + "</span>" + App.icono("chevron") + '</button><ul id="lg-' + g[0] + '">' + listaNav(g[2]) + "</ul></div>";
+    }).join("");
+    var hoja = GRUPOS.map(function (g) { return '<section data-grupo="' + g[0] + '" aria-labelledby="hg-' + g[0] + '"><h3 id="hg-' + g[0] + '">' + g[1] + "</h3><ul>" + listaNav(g[2]) + "</ul></section>"; }).join("");
+    $("#app").innerHTML = '<header class="top"><a class="logo" href="#/inicio" aria-label="Integral SGSST by PascalIA, ir a Inicio"><img src="icono.svg" alt="" width="32" height="32"><span>Integral SGSST <small>by PascalIA</small></span></a>' +
       '<div class="sel-empresa"><label for="sel-empresa" class="solo-lectores">Empresa activa</label><select id="sel-empresa"></select></div>' +
       '<div class="usuario"><span id="u-correo"></span><button class="btn btn-lig btn-peq" type="button" id="b-salir">' + App.icono("logout") + '<span class="solo-lectores">Cerrar sesión</span></button></div></header>' +
-      '<nav class="lateral" id="lateral" aria-label="Secciones"><ul>' + nav + "</ul></nav>" +
+      '<nav class="lateral" id="lateral" aria-label="Secciones"><div class="lat-scroll"><i class="lat-marca" aria-hidden="true"></i>' + lat + '</div><ul class="lat-pie">' + listaNav(["configuracion"]) + "</ul></nav>" +
       '<main class="principal" id="contenido" tabindex="-1"></main>' +
-      '<nav class="nav-inf" aria-label="Accesos rápidos">' + inf + '<button type="button" id="b-mas" aria-expanded="false" aria-controls="lateral">' + App.icono("more") + "<span>Más</span></button></nav>";
-    $("#u-correo").textContent = App.st.user.email || "";
-    function alternar() { var l = $("#lateral"), ab = l.classList.toggle("abierta"); $(".btn-menu").setAttribute("aria-expanded", ab); $("#b-mas").setAttribute("aria-expanded", ab); }
-    $(".btn-menu").addEventListener("click", alternar); $("#b-mas").addEventListener("click", alternar);
+      '<nav class="nav-inf" aria-label="Accesos rápidos"><div class="inf-marca" aria-hidden="true"><div class="joroba"><i></i></div></div><button type="button" id="b-mas" aria-haspopup="dialog" aria-label="Más secciones">' + App.icono("more") + letras("Más") + "</button></nav>" +
+      '<dialog class="hoja" id="hoja" aria-labelledby="hoja-t"><div class="hoja-cab"><h2 id="hoja-t">Todas las secciones</h2><button class="btn btn-lig" type="button" id="hoja-x" aria-label="Cerrar menú">' + App.icono("x") + '</button></div><nav class="hoja-cuerpo" aria-label="Todas las secciones">' + hoja + '</nav><div class="hoja-pie"><ul>' + listaNav(["configuracion"]) + '</ul><button class="btn" type="button" id="hoja-salir">' + App.icono("logout") + ' Cerrar sesión</button><p class="sec peq" id="hoja-correo"></p></div></dialog>';
+    $("#u-correo").textContent = $("#hoja-correo").textContent = App.st.user.email || "";
+    $$(".lat-grupo > button").forEach(function (b) { b.addEventListener("click", function () {
+      var g = b.parentNode; delete g.dataset.auto; abrirGrupo(g, g.classList.contains("cerrado")); moverMarcas(false);
+      try { localStorage.setItem("sgsst_menu", JSON.stringify($$(".lat-grupo:not(.cerrado):not([data-auto])").map(function (x) { return x.dataset.grupo; }))); } catch (_) {}
+    }); });
+    var hj = $("#hoja");
+    $("#b-mas").addEventListener("click", function () { hj.showModal(); });
+    $("#hoja-x").addEventListener("click", function () { hj.close(); });
+    hj.addEventListener("click", function (ev) { if (ev.target === hj || ev.target.closest("a")) hj.close(); });
+    $("#hoja-salir").addEventListener("click", function () { $("#b-salir").click(); });
+    new MutationObserver(function () { etiquetarTablas($("#contenido")); }).observe($("#contenido"), { childList: true, subtree: true });
     $("#b-salir").addEventListener("click", async function () { await App.sb.auth.signOut(); location.hash = ""; location.reload(); });
     $("#sel-empresa").addEventListener("change", function (ev) {
       if (ev.target.value === "__nueva") { ev.target.value = App.empresaId() || ""; return App.ir("#/empresa-nueva"); }
