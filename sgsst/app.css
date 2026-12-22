@@ -8,7 +8,7 @@
   --sombra: 0 1px 2px rgba(31,31,31,.06), 0 4px 12px rgba(31,31,31,.05);
   --dur: 160ms; --alto-top: 52px; --ancho-lat: 244px;
   /* Barra inferior del celular: colores, tamaños y ritmo. Cambia aquí y se ajusta todo. */
-  --nav-fondo: #2A2B2E; --nav-opacidad: .84; --nav-disco: #FFC107; --nav-icono: #1F1F1F;
+  --nav-fondo: #17181A; --nav-opacidad: .6; --nav-disco: #FFC107; --nav-icono: #1F1F1F;
   --nav-n: 5; --nav-alto: 4rem; --nav-lado: max(1.1rem, calc(4.5625rem - 12.5vw)); --nav-joroba: 3rem; --nav-aro: .25rem; --nav-sube: 1.25rem;
   --nav-dur: .55s; --nav-curva: cubic-bezier(.22, 1, .36, 1); --nav-letra: 18ms;
 }
@@ -208,7 +208,7 @@ dialog::backdrop { background: rgba(31,31,31,.4); }
   .inf-disco { width: calc(var(--nav-joroba) - 2 * var(--nav-aro)); height: calc(var(--nav-joroba) - 2 * var(--nav-aro)); border-radius: 50%; background: var(--nav-disco); transform: translateY(calc(var(--nav-aro) - var(--nav-sube))); }
   .nav-inf a, .nav-inf button { position: relative; font: inherit; display: grid; place-items: center; min-width: 0; height: 100%; padding: 0; color: #fff; text-decoration: none; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .nav-inf :focus-visible { outline: 2px solid #fff; outline-offset: -6px; border-radius: 1rem; }
-  .nav-inf .i { width: 1.5rem; height: 1.5rem; opacity: .7; transition: transform var(--nav-dur) var(--nav-curva), opacity 200ms, color 200ms; }
+  .nav-inf .i { width: 1.5rem; height: 1.5rem; opacity: .8; transition: transform var(--nav-dur) var(--nav-curva), opacity 200ms, color 200ms; }
   .nav-inf [aria-current] .i { opacity: 1; color: var(--nav-icono); transform: translateY(calc(var(--nav-joroba) / 2 - var(--nav-sube) - var(--nav-alto) / 2)); }
   .nav-inf :not([aria-current]):active .i { transform: scale(.88); opacity: 1; }
   /* Etiqueta: solo la del ítem activo; cada letra sube 18 ms después de la anterior (--l = número de letra). */
