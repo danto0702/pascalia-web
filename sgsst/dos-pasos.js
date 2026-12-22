@@ -11,6 +11,8 @@
       // La sesión guardada puede ser anterior a la activación de los dos pasos: la base tiene la última palabra.
       try { var r = await sb.rpc("sgsst_mfa_ok"); return !r.error && r.data === false; } catch (_) { return false; }
     },
+    // true si la sesión no tiene el segundo paso verificado (lo tenga activado la cuenta o no).
+    sinSegundoPaso: async function (sb) { var n = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); return !n.error && n.data.currentLevel !== "aal2"; },
     verificar: async function (sb, cod) {
       var l = await sb.auth.mfa.listFactors(); if (l.error) throw l.error;
       var ult = null;
