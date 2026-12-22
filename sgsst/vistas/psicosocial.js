@@ -218,7 +218,10 @@
   }
 
   // ---------------------------------------------------------------- informe colectivo
-  function docInforme(inf, firmante) {
+  // La huella cubre el contenido y, desde que se registran, los datos profesionales de quien firma.
+  function huella(inf, f) { return App.sha256(App.canonico(f ? { contenido: inf.contenido, firmante: f } : inf.contenido)); }
+  function docInforme(inf, firmante, propios) {
+    var f = inf.estado === "firmado" ? inf.firmante : propios;
     var c = inf.contenido || {}, em = c.empresa || {}, ap = c.aplicacion || {}, av = c.avance || {}, rs = c.resultados || {};
     var h = '<article class="doc panel" aria-label="Informe psicosocial"><h1>Informe colectivo de factores de riesgo psicosocial</h1><p class="sec">' + esc(em.razon_social) + " · NIT " + esc(em.nit) + " · Generado el " + App.fechaHora(c.generado_en) + "</p>";
     h += "<h2>1. Aplicación</h2><dl>" + [["Nombre", ap.nombre], ["Periodo", ap.periodo], ["Fechas", App.fecha(ap.fecha_inicio) + " a " + App.fecha(ap.fecha_cierre)], ["Cuestionarios", (ap.cuestionarios || []).map(function (x) { return CUEST[x]; }).join(", ")], ["Marco", "Resolución 2646 de 2008; Batería de instrumentos para la evaluación de factores de riesgo psicosocial (Ministerio de la Protección Social y Pontificia Universidad Javeriana, 2010)"]].map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1] || "—") + "</dd>"; }).join("") + "</dl>";
@@ -227,7 +230,7 @@
     h += "<h2>4. Dominios y totales por área</h2>" + (rs.por_area && rs.por_area.length ? tablaAgregada(rs.por_area.map(function (r) { return Object.assign({}, r, { nombre: r.grupo + ": " + r.nombre }); })) : "<p>Sin datos por área.</p>");
     h += "<h2>5. Dominios y totales por tipo de cargo</h2>" + (rs.por_tipo_cargo && rs.por_tipo_cargo.length ? tablaAgregada(rs.por_tipo_cargo.map(function (r) { return Object.assign({}, r, { nombre: r.grupo + ": " + r.nombre }); })) : "<p>Sin datos por tipo de cargo.</p>");
     h += "<h2>6. Notas metodológicas</h2><ul><li>Los resultados individuales son reservados (Ley 1090 de 2006). Este informe presenta solo grupos de " + esc(c.minimo_grupo || 5) + " o más personas. Se omiten los demás y también los que, comparados con otros, permitirían deducir el resultado de una persona.</li><li>Puntaje transformado de 0 a 100 con un decimal; mayor puntaje significa mayor riesgo. Niveles según los baremos del manual (sin riesgo, bajo, medio, alto, muy alto). En el estrés se usan los niveles muy bajo a muy alto.</li><li>Las dimensiones con ítems sin responder se invalidan según las reglas del manual y no entran en los promedios.</li></ul>";
-    h += '<div class="firma-bloque"><p style="margin:0 0 2.2rem">Revisó y aprobó:</p><strong>Psicólogo(a) especialista en salud ocupacional</strong><br>Licencia No. ____' + (inf.estado === "firmado" ? '<br><span class="sec">Firmado electrónicamente el ' + App.fechaHora(inf.firmado_en) + (firmante ? " por " + esc(firmante) : "") + '</span><br><span class="sec peq tab" style="word-break:break-all">SHA-256: ' + esc(inf.hash_sha256 || "") + "</span>" : "") + "</div></article>";
+    h += '<div class="firma-bloque"><p style="margin:0 0 2.2rem">Revisó y aprobó:</p>' + (f ? "<strong>" + esc(f.nombre) + "</strong><br>" + esc(f.profesion) + ", " + esc(f.posgrado) + "<br>Tarjeta profesional " + esc(f.tarjeta_profesional) + "<br>Licencia en salud ocupacional " + esc(f.licencia_sst) + ", expedida el " + App.fecha(f.licencia_fecha) : "<strong>Psicólogo(a) especialista en salud ocupacional</strong><br>Licencia: " + (inf.estado === "firmado" ? "sin registrar" : "se completa al firmar")) + (inf.estado === "firmado" ? '<br><span class="sec">Firmado electrónicamente el ' + App.fechaHora(inf.firmado_en) + (firmante ? " por " + esc(firmante) : "") + '</span><br><span class="sec peq tab" style="word-break:break-all">SHA-256: ' + esc(inf.hash_sha256 || "") + "</span>" : "") + "</div></article>";
     return h;
   }
   async function tInforme(el, a, infId) {
@@ -248,24 +251,27 @@
   async function detalleInforme(el, a, id) {
     var sb = App.sb, inf = await App.q(sb.from("sgsst_informes").select("*").eq("id", id).eq("empresa_id", App.empresaId()).eq("tipo", "psicosocial").maybeSingle());
     if (!inf) { el.innerHTML = '<div class="panel">' + App.vacio("No encontramos este informe", "Puede que lo hayan eliminado.", '<a class="btn" href="#/psicosocial/' + esc(a.id) + '/informe">Volver a informes</a>') + "</div>"; return; }
-    var psi = App.tieneRol("psicologo"), lider = App.puedeEscribir(), firmante = null, integridad = "";
+    var psi = App.tieneRol("psicologo"), lider = App.puedeEscribir(), firmante = null, integridad = "", propios = null, porFirmar = psi && inf.estado === "listo_para_firma";
+    if (porFirmar) propios = await App.q(sb.from("sgsst_psico_evaluadores").select("nombre,profesion,posgrado,tarjeta_profesional,licencia_sst,licencia_fecha").eq("user_id", App.st.user.id).maybeSingle());
     if (inf.estado === "firmado") {
       try { var m = await sb.from("sgsst_miembros").select("nombre").eq("user_id", inf.firmado_por).limit(1); firmante = m.data && m.data[0] && m.data[0].nombre; } catch (_) {}
-      var calc = await App.sha256(App.canonico(inf.contenido));
+      var calc = await huella(inf, inf.firmante);
       integridad = calc === inf.hash_sha256 ? App.alerta("ok", "Integridad verificada", "El contenido coincide con la huella SHA-256 registrada al firmar.") : App.alerta("crit", "El contenido no coincide con la firma", "El informe cambió después de firmarse. No lo uses como soporte y avisa a PascalIA.");
     }
     var h = '<div class="cab no-imprimir"><div><p style="margin:0"><a href="#/psicosocial/' + esc(a.id) + '/informe">← Informes</a></p><h2>Informe colectivo ' + esc(inf.periodo || "") + "</h2><p>" + chip(EST_INF, inf.estado) + '</p></div><div class="acciones"><button class="btn" type="button" id="b-imp">' + App.icono("printer") + " Imprimir o guardar PDF</button>" +
       (lider && (inf.estado === "borrador" || inf.estado === "rechazado") ? '<button class="btn btn-primario" type="button" id="b-envia">Enviar a firma</button>' : "") +
-      (psi && inf.estado === "listo_para_firma" ? '<button class="btn btn-primario" type="button" id="b-firma">Firmar</button><button class="btn" type="button" id="b-dev">Devolver con observaciones</button>' : "") + "</div></div>";
+      (porFirmar ? '<button class="btn btn-primario" type="button" id="b-firma"' + (propios ? "" : " disabled") + '>Firmar</button><button class="btn" type="button" id="b-dev">Devolver con observaciones</button>' : "") + "</div></div>";
     if (inf.estado === "rechazado" && inf.observaciones_revision) h += '<div class="no-imprimir">' + App.alerta("crit", "El psicólogo devolvió el informe", inf.observaciones_revision) + "</div>";
     if (inf.estado === "listo_para_firma" && !psi) h += '<div class="no-imprimir">' + App.alerta("info", "Esperando la firma del psicólogo", "Aquí verás cuando lo firme o lo devuelva con observaciones.") + "</div>";
-    el.innerHTML = h + '<div class="no-imprimir">' + integridad + "</div>" + docInforme(inf, firmante);
-    async function cambiar(campos, msg) { try { await App.q(sb.from("sgsst_informes").update(campos).eq("id", inf.id)); App.toast(msg); App.recargar(); } catch (er) { App.toast(er.message, true); } }
+    if (porFirmar && !propios) h += '<div class="no-imprimir">' + App.alerta("prox", "Faltan tus datos profesionales", "El informe lleva tu tarjeta profesional y tu licencia. Complétalas para poder firmarlo.", '<div style="margin-top:.5rem"><button class="btn btn-peq" type="button" id="b-ev">Completar mis datos</button></div>') + "</div>";
+    el.innerHTML = h + '<div class="no-imprimir">' + integridad + "</div>" + docInforme(inf, firmante, propios);
+    var bv = App.$("#b-ev", el); if (bv) bv.addEventListener("click", function () { App.psicoEvaluador(null); });
+    async function cambiar(campos, msg) { try { await App.q(sb.from("sgsst_informes").update(campos).eq("id", inf.id)); App.toast(msg); App.recargar(); } catch (er) { App.toast(String(er.message).replace(/^sgsst: /, ""), true); } }
     App.$("#b-imp", el).addEventListener("click", function () { window.print(); });
     var be = App.$("#b-envia", el); if (be) be.addEventListener("click", function () { cambiar({ estado: "listo_para_firma", observaciones_revision: null }, "Enviado a firma."); });
     var bf = App.$("#b-firma", el); if (bf) bf.addEventListener("click", async function () {
-      if (!await App.confirmar("¿Firmar este informe?", "Se calcula la huella SHA-256 del contenido y queda registrada con tu usuario y la fecha. Después el informe no se puede modificar.", "Firmar")) return;
-      var hash = await App.sha256(App.canonico(inf.contenido)); cambiar({ estado: "firmado", firmado_por: App.st.user.id, firmado_en: new Date().toISOString(), hash_sha256: hash }, "Informe firmado.");
+      if (!await App.confirmar("¿Firmar este informe?", "Queda firmado con tu nombre, tu licencia y la fecha, y se registra su huella SHA-256. Después el informe no se puede modificar.", "Firmar")) return;
+      var hash = await huella(inf, propios); cambiar({ estado: "firmado", firmante: propios, firmado_por: App.st.user.id, firmado_en: new Date().toISOString(), hash_sha256: hash }, "Informe firmado.");
     });
     var bd = App.$("#b-dev", el); if (bd) bd.addEventListener("click", function () {
       App.modal({ titulo: "Devolver con observaciones", cuerpo: App.campo({ id: "obs", etq: "Observaciones para el líder", tipo: "textarea", req: true, ayuda: "Explica qué debe corregir para que puedas firmarlo." }), guardar: "Devolver",

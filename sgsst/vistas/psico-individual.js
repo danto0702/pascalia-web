@@ -53,6 +53,8 @@
       alGuardar: async function (f) { var old = App.$(".err-form", f); if (old) old.remove(); if (!App.validar(f)) return false; await rpc("sgsst_psico_evaluador_guardar", { p_datos: App.leer(f) }); App.toast("Datos guardados."); App.recargar(); } });
   }
 
+  App.psicoEvaluador = formEvaluador;
+
   // ---------- documento ----------
   function nota(r) {
     if (r.motivo) return "No se calculó: " + (r.motivo === "items_faltantes" ? "faltan respuestas." : "faltan preguntas en el catálogo.");
