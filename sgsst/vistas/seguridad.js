@@ -20,12 +20,14 @@
           "<p>Necesitas una app autenticadora en tu celular, como Google Authenticator o Microsoft Authenticator.</p>" +
           '<div><button class="btn btn-primario" type="button" id="s-activar">Activar dos pasos</button></div>') +
         '<p class="peq sec">Tu cuenta es la misma en los productos de PascalIA que usan este correo y contraseña, como CuentaFácil: lo que cambies aquí también aplica allá.</p></section>';
-      $("#s-activar", el).addEventListener("click", function () { activar(el, this); });
+      $("#s-activar", el).addEventListener("click", function () { activar(el, this, { listo: App.recargar, cancelar: App.recargar }); });
       App.$$("[data-quitar]", el).forEach(function (b) { b.addEventListener("click", function () { quitar(b.dataset.quitar, lista.length === 1); }); });
     }
   });
 
-  async function activar(el, boton) {
+  // o.listo y o.cancelar: qué hacer al terminar. La usan esta vista y la pantalla obligatoria del psicólogo.
+  App.activarDosPasos = activar;
+  async function activar(el, boton, o) {
     boton.disabled = true; boton.textContent = "Preparando…";
     var f;
     try {
@@ -33,7 +35,7 @@
       var todos = (await datos(mfa().listFactors())).all || [];
       for (var i = 0; i < todos.length; i++) if (todos[i].status !== "verified" && String(todos[i].friendly_name || "").indexOf(NOMBRE) === 0) await mfa().unenroll({ factorId: todos[i].id });
       f = await datos(mfa().enroll({ factorType: "totp", issuer: "PascalIA", friendlyName: NOMBRE + " · " + new Date().toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "medium" }) }));
-    } catch (e) { App.toast(App.msgError(e), true); App.recargar(); return; }
+    } catch (e) { App.toast(App.msgError(e), true); o.cancelar(); return; }
     var clave = f.totp.secret, svg = f.totp.qr_code.replace(/^data:image\/svg\+xml;utf-8,/, "");
     var sec = $(".seg", el);
     sec.innerHTML = '<h2 id="s-t" tabindex="-1">Conecta tu app autenticadora</h2><ol class="seg-pasos"><li><h3>Agrega la cuenta en tu app</h3>' +
@@ -46,7 +48,7 @@
     $(".seg-qr", sec).src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     $("#s-abrir").href = f.totp.uri; $("#s-t").focus(); window.scrollTo(0, 0);
     $("#s-copiar").addEventListener("click", async function () { try { await navigator.clipboard.writeText(clave); App.toast("Clave copiada."); } catch (_) { App.toast("No pudimos copiarla. Selecciónala y cópiala a mano.", true); } });
-    $("#s-cancelar").addEventListener("click", async function () { this.disabled = true; await mfa().unenroll({ factorId: f.id }).catch(function () {}); App.recargar(); });
+    $("#s-cancelar").addEventListener("click", async function () { this.disabled = true; await mfa().unenroll({ factorId: f.id }).catch(function () {}); o.cancelar(); });
     $("#s-form").addEventListener("submit", async function (ev) {
       ev.preventDefault(); var c = $("#c-codigo"), cod = c.value.replace(/\D/g, ""), b = $('#s-form [type="submit"]');
       function aviso(t) { $("#s-msg").innerHTML = App.alerta("crit", t); c.focus(); }
@@ -54,16 +56,17 @@
       b.disabled = true; b.textContent = "Confirmando…";
       try { await datos(mfa().challengeAndVerify({ factorId: f.id, code: cod })); }
       catch (e) { b.disabled = false; b.textContent = "Confirmar"; if (DP.esCodigoMalo(e)) c.value = ""; return aviso(DP.esCodigoMalo(e) ? DP.CODIGO_MALO + " Revisa también que la hora de tu celular sea automática." : App.msgError(e)); }
-      App.toast("Dispositivo conectado. Los dos pasos están activos."); App.recargar();
+      App.toast("Dispositivo conectado. Los dos pasos están activos."); o.listo();
     });
   }
 
   async function quitar(id, ultimo) {
-    var ok = await App.confirmar(ultimo ? "¿Desactivar los dos pasos?" : "¿Quitar este dispositivo?", ultimo ? "Tu cuenta quedará protegida solo con la contraseña, también en CuentaFácil." : "Sus códigos dejarán de servir para ingresar. Tus otros dispositivos siguen funcionando.", ultimo ? "Desactivar" : "Quitar");
+    var psico = App.st.miembros.some(function (m) { return m.rol === "psicologo"; });
+    var ok = await App.confirmar(ultimo ? "¿Desactivar los dos pasos?" : "¿Quitar este dispositivo?", ultimo ? "Tu cuenta quedará protegida solo con la contraseña, también en CuentaFácil." + (psico ? " Como psicólogo, tendrás que activarlos de nuevo para usar Integral SGSST." : "") : "Sus códigos dejarán de servir para ingresar. Tus otros dispositivos siguen funcionando.", ultimo ? "Desactivar" : "Quitar");
     if (!ok) return;
     try { await datos(mfa().unenroll({ factorId: id })); await App.sb.auth.refreshSession();
       // Si se quitó el dispositivo con el que se ingresó, la sesión pierde el segundo paso: se pide de nuevo.
-      if (!ultimo && await DP.falta(App.sb)) { location.reload(); return; }
+      if (ultimo ? psico : await DP.falta(App.sb)) { location.reload(); return; }
       App.toast(ultimo ? "Desactivaste los dos pasos." : "Dispositivo quitado."); } catch (e) { App.toast(App.msgError(e), true); }
     App.recargar();
   }

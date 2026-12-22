@@ -371,6 +371,13 @@
       catch (e) { if (DP.esCodigoMalo(e)) { aviso(DP.CODIGO_MALO); c.value = ""; } else aviso(App.msgError(e)); b.disabled = false; b.textContent = "Verificar"; c.focus(); }
     });
   }
+  function exigirDosPasos() {
+    pantalla('<main class="login-pag" id="contenido"><div class="login-caja panel" id="exige" style="max-width:32rem"><div class="logo">Integral SGSST <small>by PascalIA</small></div><h1>Activa los dos pasos para continuar</h1><p>Como psicólogo puedes ver respuestas y resultados individuales de los trabajadores. Para proteger esos datos, tu ingreso necesita un código además de la contraseña.</p>' +
+      '<div class="seg"><p>Necesitas una app autenticadora en tu celular, como Google Authenticator o Microsoft Authenticator.</p><div><button class="btn btn-primario" type="button" id="s-activar">Activar dos pasos</button></div><p class="peq sec">Tu cuenta es la misma en CuentaFácil: allá también te pediremos el código.</p></div>' +
+      '<button class="linkbtn" type="button" id="b-otra">Usar otra cuenta</button></div></main>');
+    $("#b-otra").addEventListener("click", async function () { await App.sb.auth.signOut({ scope: "local" }); location.reload(); });
+    $("#s-activar").addEventListener("click", function () { App.activarDosPasos($("#exige"), this, { listo: function () { location.reload(); }, cancelar: exigirDosPasos }); });
+  }
   function nuevaClave() {
     if ($("#f-clave")) return; // el evento y el arranque pueden pedir esta pantalla a la vez
     pantalla('<main class="login-pag" id="contenido"><form class="login-caja panel" id="f-clave" novalidate><div class="logo">Integral SGSST <small>by PascalIA</small></div><h1>Crea tu contraseña nueva</h1><div id="l-msg" aria-live="polite"></div><div id="caja-codigo" hidden>' +
@@ -402,7 +409,7 @@
   }
 
   async function entrar(sesion, verificada) {
-    if (App.st.entrando || (!verificada && $("#f-codigo"))) return; App.st.entrando = true;
+    if (App.st.entrando || (!verificada && ($("#f-codigo") || $("#exige")))) return; App.st.entrando = true;
     App.st.user = sesion.user; App.st.listo = false;
     pantalla('<div class="login-pag" id="contenido">' + App.skeleton(4) + "</div>");
     if (!verificada && await DP.falta(App.sb).catch(function () { return false; })) { App.st.entrando = false; return pedirCodigo(); }
@@ -414,6 +421,8 @@
       else { var ids = App.st.miembros.map(function (m) { return m.empresa_id; }); emps = ids.length ? await App.q(App.sb.from("sgsst_empresas").select("*").in("id", ids).order("razon_social")) : []; }
       App.st.empresas = emps || [];
     } catch (e) { console.error(e); pantalla('<main class="login-pag"><div class="login-caja panel"><h1>No pudimos cargar tu cuenta</h1>' + App.alerta("crit", "Error al consultar tus datos", e.message) + '<button class="btn" id="b-r">Reintentar</button></div></main>'); App.st.entrando = false; $("#b-r").addEventListener("click", function () { entrar(sesion); }); return; }
+    // El rol de psicólogo exige los dos pasos: sin ellos la base no entrega nada de ese rol.
+    if (App.st.miembros.some(function (m) { return m.rol === "psicologo"; }) && await DP.sinSegundoPaso(App.sb)) { App.st.entrando = false; return exigirDosPasos(); }
     if (!App.st.admin && !App.st.empresas.length) { App.st.entrando = false; return sinVinculo(); }
     shell();
     var guardada = null; try { guardada = localStorage.getItem("sgsst_empresa"); } catch (_) {}
