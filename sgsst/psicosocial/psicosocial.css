@@ -1,8 +1,8 @@
 /* Cuestionarios psicosociales (trabajador en móvil y sesión asistida). Objetivos táctiles >= 48px, texto base 1.0625rem. */
 body.ps { font-size: 1.0625rem; background: var(--fondo); }
 .ps-top { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 2px solid var(--texto); padding: .6rem 1rem; padding-top: max(.6rem, env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
-.ps-marca .logo { font-size: 1.0625rem; } .ps-marca .peq { margin-top: .1rem; }
-.ps-tiempo { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.125rem; border: 2px solid var(--texto); border-radius: 999px; padding: .25rem .8rem; background: #fff; }
+.ps-marca { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; } .ps-marca .logo { font-size: 1.0625rem; white-space: normal; } .ps-marca .peq { margin-top: .1rem; }
+.ps-tiempo { display: inline-flex; flex: none; white-space: nowrap; align-items: center; gap: .4rem; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.125rem; border: 2px solid var(--texto); border-radius: 999px; padding: .25rem .8rem; background: #fff; }
 .ps-tiempo.ps-poco, .ps-poco { color: var(--crit); border-color: var(--crit); }
 .ps-main { padding: 1rem 1rem 9rem; max-width: 640px; margin: 0 auto; outline: none; display: grid; gap: 1rem; align-content: start; }
 .ps-main h1 { font-size: 1.5rem; } .ps-main h2 { font-size: 1.1875rem; } .ps-main h1:focus, .ps-main h2:focus { outline: none; }
@@ -46,3 +46,4 @@ body.ps { font-size: 1.0625rem; background: var(--fondo); }
 .ps-embebido .ps-top { position: static; }
 .ps-embebido .ps-main { padding-bottom: 1.5rem; max-width: 760px; }
 .ps-embebido .ps-pie { position: sticky; border-top: 2px solid var(--texto); }
+@media (max-width: 639px) { .ps-marca .logo small { display: none; } }
