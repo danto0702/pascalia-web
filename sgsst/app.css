@@ -111,6 +111,10 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { padding: 0
 .seg-clave { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; } .seg-clave code { font-size: var(--t1); overflow-wrap: anywhere; user-select: all; background: var(--lateral); padding: .45rem .65rem; border-radius: var(--r-c); }
 #s-form .campo { max-width: 14rem; } .seg-movil { display: none; } @media (pointer: coarse) { .seg-movil { display: block; } .seg-pc { display: none; } }
 
+.ind-total td { background: var(--lateral); } .ind-reserva { margin: 0 0 1rem; padding: .6rem .8rem; border: 1px solid var(--linea); border-radius: var(--r-c); font-size: var(--t1); } .ind-niveles { padding-left: 1.1rem; font-size: var(--t1); display: grid; gap: .4rem; }
+.doc.ind dl { grid-template-columns: minmax(0, 17rem) 1fr; } .doc.ind dl + .ind-nota { margin: .75rem 0 0; }
+.ind h3 { margin: 1.25rem 0 .5rem; } .ind-form { max-width: 820px; margin-top: 1rem; display: grid; gap: 1rem; } .ind-form h2 { margin: 0; }
+@media (max-width: 640px) { .doc.ind dl { grid-template-columns: 1fr; } }
 .oculto-n .chip { white-space: normal; text-align: left; border-radius: var(--r-c); }
 
 /* Tablas */
@@ -269,7 +273,7 @@ dialog::backdrop { background: rgba(31,31,31,.4); }
   .top, .lateral, .nav-inf, .toasts, .hoja, .no-imprimir, .saltar { display: none !important; }
   .app { display: block; } .principal { padding: 0; max-width: none; }
   .panel { box-shadow: none; border: 0; padding: 0; } .chip { border: 1px solid #000; background: none !important; color: #000 !important; }
-  a { color: #000; text-decoration: none; } h2 { break-after: avoid; } tr { break-inside: avoid; }
+  a { color: #000; text-decoration: none; } h2, h3 { break-after: avoid; } .ind-niveles li { break-inside: avoid; } .ind-total td { background: #eee !important; print-color-adjust: exact; } tr { break-inside: avoid; }
 }
 
 /* Pestañas de sección (psicosocial, convivencia) */

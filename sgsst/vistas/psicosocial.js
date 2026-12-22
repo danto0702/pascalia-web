@@ -62,18 +62,19 @@
   }
 
   // ---------------------------------------------------------------- detalle con pestañas
-  var TABS = [["avance", "Avance"], ["participantes", "Participantes"], ["asistida", "Sesiones asistidas"], ["resultados", "Resultados"], ["informe", "Informe"]];
+  var TABS = [["avance", "Avance"], ["participantes", "Participantes"], ["asistida", "Sesiones asistidas"], ["resultados", "Resultados"], ["individuales", "Individuales"], ["informe", "Informe"]];
   async function detalle(el, id, tab, extra) {
     var sb = App.sb, a = await App.q(sb.from("sgsst_psico_aplicaciones").select("*").eq("id", id).eq("empresa_id", App.empresaId()).maybeSingle());
     if (!a) { el.innerHTML = '<div class="panel">' + App.vacio("No encontramos esta aplicación", "Puede que la hayan eliminado o que no pertenezca a esta empresa.", '<a class="btn" href="#/psicosocial">Volver a psicosocial</a>') + "</div>"; return; }
-    tab = TABS.some(function (t) { return t[0] === tab; }) ? tab : "avance";
+    var tabs = TABS.filter(function (t) { return t[0] !== "individuales" || esPsi(); });
+    tab = tabs.some(function (t) { return t[0] === tab; }) ? tab : "avance";
     var gest = puedeGestionar(), psis = await App.q(sb.from("sgsst_miembros").select("user_id,nombre").eq("empresa_id", App.empresaId()).eq("rol", "psicologo").eq("activo", true)) || [];
     var psi = psis.filter(function (p) { return p.user_id === a.psicologo_id; })[0];
     var h = '<div class="cab no-imprimir"><div><p style="margin:0"><a href="#/psicosocial">← Psicosocial</a></p><h1>' + esc(a.nombre) + "</h1><p>" + chip(EST_APL, a.estado) + " &nbsp;" + esc(a.periodo || "") + " · " + App.fecha(a.fecha_inicio) + " a " + App.fecha(a.fecha_cierre) + " · " + a.minutos_max_en_linea + " min en línea · Psicólogo: " + esc(psi ? psi.nombre || "sin nombre" : "sin asignar") + "</p></div>" +
       '<div class="acciones">' + (gest && a.estado !== "cerrada" ? '<button class="btn" type="button" id="b-ed">' + App.icono("pencil") + " Editar</button>" : "") +
       (gest && a.estado === "borrador" ? '<button class="btn btn-primario" type="button" id="b-ini">Iniciar aplicación</button>' : "") +
       (gest && a.estado === "en_curso" ? '<button class="btn" type="button" id="b-cer">Cerrar aplicación</button>' : "") + "</div></div>" +
-      '<nav class="tabs no-imprimir" aria-label="Secciones de la aplicación">' + TABS.map(function (t) { return '<a href="#/psicosocial/' + esc(id) + "/" + t[0] + '"' + (t[0] === tab ? ' aria-current="page"' : "") + ">" + t[1] + "</a>"; }).join("") + "</nav>" + '<div id="tab-cont">' + App.skeleton(4) + "</div>";
+      '<nav class="tabs no-imprimir" aria-label="Secciones de la aplicación">' + tabs.map(function (t) { return '<a href="#/psicosocial/' + esc(id) + "/" + t[0] + '"' + (t[0] === tab ? ' aria-current="page"' : "") + ">" + t[1] + "</a>"; }).join("") + "</nav>" + '<div id="tab-cont">' + App.skeleton(4) + "</div>";
     el.innerHTML = h;
     var ed = App.$("#b-ed", el); if (ed) ed.addEventListener("click", function () { formAplicacion(a, psis); });
     var bi = App.$("#b-ini", el); if (bi) bi.addEventListener("click", async function () {
@@ -86,7 +87,7 @@
       try { await App.q(sb.from("sgsst_psico_aplicaciones").update({ estado: "cerrada" }).eq("id", a.id)); App.toast("Aplicación cerrada."); App.recargar(); } catch (er) { App.toast(er.message, true); }
     });
     var cont = App.$("#tab-cont", el);
-    try { await ({ avance: tAvance, participantes: tParticipantes, asistida: tAsistida, resultados: tResultados, informe: tInforme }[tab])(cont, a, extra); } catch (er) { App.errorPanel(cont, er, function () { App.recargar(); }); }
+    try { await ({ avance: tAvance, participantes: tParticipantes, asistida: tAsistida, resultados: tResultados, individuales: App.psicoIndividual, informe: tInforme }[tab])(cont, a, extra); } catch (er) { App.errorPanel(cont, er, function () { App.recargar(); }); }
   }
 
   async function tAvance(el, a) {
