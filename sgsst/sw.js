@@ -1,6 +1,6 @@
 // Service worker: guarda los archivos propios para que la app del conductor abra sin conexión.
 // No intercepta Supabase ni ningún otro origen.
-var VERSION = "sgsst-v4";
+var VERSION = "sgsst-v5";
 var ARCHIVOS = [
   "./", "./index.html", "./app.css", "./config.js", "./iconos.svg", "./icono.svg", "./icono-192.png", "./icono-512.png", "./manifest.webmanifest", "./vendor/supabase.js",
   "./conductor/", "./conductor/index.html", "./conductor/conductor.js", "./conductor/conductor.css"
