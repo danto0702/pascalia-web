@@ -210,9 +210,7 @@
       if (ver) { m.style.height = a.offsetHeight + "px"; m.style.transform = "translateY(" + (a.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop) + "px)"; }
       void m.offsetHeight; m.style.transition = "";
     }
-    var inf = $(".nav-inf"); if (inf) { var i = $$("a,button", inf).findIndex(function (x) { return x.hasAttribute("aria-current"); }); i = Math.max(i, 0); inf.style.setProperty("--i", i);
-      // Tono del degradado (135°) justo donde queda la joroba: x / (ancho + alto).
-      var x = $$("a,button", inf)[i], w = inf.offsetWidth, hh = inf.offsetHeight; if (x && w) inf.style.setProperty("--t", ((x.offsetLeft + x.offsetWidth / 2) / (w + hh)).toFixed(3)); }
+    var inf = $(".nav-inf"); if (inf) { var i = $$("a,button", inf).findIndex(function (x) { return x.hasAttribute("aria-current"); }); i = Math.max(i, 0); inf.style.setProperty("--i", i); }
   }
   function marcarNav(navId) {
     $$(".lateral a, .hoja a").forEach(function (a) { if (a.dataset.v === navId) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
@@ -287,7 +285,7 @@
       '<div class="usuario"><span id="u-correo"></span><button class="btn btn-lig btn-peq" type="button" id="b-salir">' + App.icono("logout") + '<span class="solo-lectores">Cerrar sesión</span></button></div></header>' +
       '<nav class="lateral" id="lateral" aria-label="Secciones"><div class="lat-scroll"><i class="lat-marca" aria-hidden="true"></i>' + lat + '</div><ul class="lat-pie">' + listaNav(["configuracion"]) + "</ul></nav>" +
       '<main class="principal" id="contenido" tabindex="-1"></main>' +
-      '<nav class="nav-inf" aria-label="Accesos rápidos"><div class="inf-marca" aria-hidden="true"><div class="joroba"><i></i></div></div><button type="button" id="b-mas" aria-haspopup="dialog" aria-label="Más secciones">' + App.icono("more") + letras("Más") + "</button></nav>" +
+      '<nav class="nav-inf" aria-label="Accesos rápidos"><div class="inf-fondo" aria-hidden="true"><div class="inf-marca"><div class="joroba"></div></div></div><div class="inf-marca" aria-hidden="true"><div class="inf-disco"></div></div><button type="button" id="b-mas" aria-haspopup="dialog" aria-label="Más secciones">' + App.icono("more") + letras("Más") + "</button></nav>" +
       '<dialog class="hoja" id="hoja" aria-labelledby="hoja-t"><div class="hoja-cab"><h2 id="hoja-t">Todas las secciones</h2><button class="btn btn-lig" type="button" id="hoja-x" aria-label="Cerrar menú">' + App.icono("x") + '</button></div><nav class="hoja-cuerpo" aria-label="Todas las secciones">' + hoja + '</nav><div class="hoja-pie"><ul>' + listaNav(["configuracion"]) + '</ul><button class="btn" type="button" id="hoja-salir">' + App.icono("logout") + ' Cerrar sesión</button><p class="sec peq" id="hoja-correo"></p></div></dialog>';
     $("#u-correo").textContent = $("#hoja-correo").textContent = App.st.user.email || "";
     $$(".lat-grupo > button").forEach(function (b) { b.addEventListener("click", function () {
