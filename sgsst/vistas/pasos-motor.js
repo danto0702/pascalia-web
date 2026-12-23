@@ -116,7 +116,7 @@
       ["h1", "Contenido"], ["t", ["Paso", "Documento", "Aplica"], x.pasos.map(function (p) { return [p.numero + ". " + p.nombre, App.PASOS_DEF[p.numero].doc, p.estado === "no_aplica" ? "No" : "Sí"]; })]];
     b.push.apply(b, App.marcoPlan(x.pasos.filter(function (p) { return p.estado !== "no_aplica"; }).map(function (p) { return p.numero; }), x.D, hueco));
     x.pasos.forEach(function (p) {
-      b.push(["h1", "Paso " + p.numero + ". " + p.nombre]);
+      b.push(["h1", "Paso " + p.numero + ". " + p.nombre, p.estado === "no_aplica" ? "" : "hoja"]);
       if (p.estado === "no_aplica") b.push(["p", (p.fila && p.fila.justificacion_no_aplica) || "No aplica al nivel " + App.nombreNivel(e.nivel_pesv) + " (Res. 40595 de 2022, Tabla 19)."]);
       else b.push(["s", App.PASOS_DEF[p.numero].doc]), b.push.apply(b, App.definicionPaso(p.numero)), b.push.apply(b, App.bloquesPaso(p.numero, x.D[p.numero] || {}, x));
     });
@@ -129,13 +129,30 @@
   function bloque(b) {
     switch (b[0]) {
       case "portada": return '<div class="d-portada"><h1>' + t(b[1]) + "</h1><p><strong>" + t(b[2]) + "</strong></p><p>" + t(b[3]) + "</p><p>" + t(b[4]) + "</p></div>";
-      case "h1": return '<h2 class="d-h1">' + t(b[1]) + "</h2>"; case "h": return "<h3>" + t(b[1]) + "</h3>"; case "s": return "<h4>" + t(b[1]) + "</h4>";
+      case "h1": return '<h2 class="d-h1' + (b[2] === "hoja" ? " d-nueva" : "") + '">' + t(b[1]) + "</h2>"; case "h": return "<h3>" + t(b[1]) + "</h3>"; case "s": return "<h4>" + t(b[1]) + "</h4>";
       case "p": return "<p>" + t(punto(b[1])) + "</p>"; case "ul": return "<ul>" + b[1].map(function (y) { return "<li>" + t(punto(y)) + "</li>"; }).join("") + "</ul>";
       case "dl": return '<table class="d-ficha"><tbody>' + b[1].map(function (y) { return '<tr><th scope="row">' + t(y[0]) + "</th><td>" + t(y[1]) + "</td></tr>"; }).join("") + "</tbody></table>";
       case "t": return '<div class="tabla-wrap"><table class="d-tabla' + (b[1].length > 6 ? " densa" : "") + '"><thead><tr>' + b[1].map(function (y) { return '<th scope="col">' + t(y) + "</th>"; }).join("") + "</tr></thead><tbody>" + (b[2].length ? b[2].map(function (r) { return "<tr>" + r.map(function (y) { return "<td>" + t(y) + "</td>"; }).join("") + "</tr>"; }).join("") : '<tr><td colspan="' + b[1].length + '">Sin registros.</td></tr>') + "</tbody></table></div>";
       case "firmas": return '<div class="d-firmas">' + b[1].map(function (y) { return "<div><span>" + t(y[0]) + "</span>" + (y[1] ? "<br>" + t(y[1]) : "") + "<br><small>" + t(y[2]) + "</small></div>"; }).join("") + "</div>";
     }
     return "";
+  }
+  // La firma nunca queda sola: va en la misma hoja que el cierre de lo que se firma.
+  function largo(b) { return b[0] === "t" ? b[2].length : b[0] === "ul" || b[0] === "dl" ? b[1].length : 0; }
+  function conFirmas(l, control) { // el control del documento va en la hoja del último cierre
+    var o = [];
+    l.forEach(function (b) {
+      if (b[0] !== "firmas") { o.push({ b: b }); return; }
+      var g = [b], y, n = 0;
+      while (o.length && n < 3 && (y = o[o.length - 1].b) && /^(p|ul|dl|t)$/.test(y[0])) {
+        if (largo(y) > (y[0] === "t" ? 3 : 8)) { if (y[0] !== "t" && n < 2) { o[o.length - 1].b = [y[0], y[1].slice(0, -4)]; g.unshift([y[0], y[1].slice(-4)]); } break; }
+        o.pop(); g.unshift(y); n++; if (y[0] !== "p") break;
+      }
+      while (o.length && (y = o[o.length - 1].b) && /^[hs]$/.test(y[0])) { o.pop(); g.unshift(y); }
+      o.push({ g: g });
+    });
+    if (o.length && o[o.length - 1].g) o[o.length - 1].g = o[o.length - 1].g.concat(control); else o.push({ g: control });
+    return o.map(function (y) { return y.g ? '<div class="d-junto">' + y.g.map(bloque).join("") + "</div>" : bloque(y.b); }).join("");
   }
   App.imagenSegura = function (u) { return typeof u === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : ""; };
   function luz(c) { return [1, 3, 5].map(function (i) { var v = parseInt(c.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce(function (s, v, i) { return s + v * [0.2126, 0.7152, 0.0722][i]; }, 0); }
@@ -146,12 +163,15 @@
     var nombre = im.nombre || doc.empresa.razon_social, meta = [["Código", doc.codigo], ["Versión", o.version || "Borrador"], ["Fecha", o.fecha || "Sin emitir"]];
     var cab = (ei ? '<img class="d-membrete" src="' + ei + '" alt="">' : "") + '<div class="d-cab"><div class="d-logo">' + (l1 ? '<img src="' + l1 + '" alt="Logotipo de ' + esc(nombre) + '">' : '<span>' + esc(nombre) + "</span>") + '</div><div class="d-tit"><small>' + esc(nombre) + (im.sistema ? " · " + esc(im.sistema) : "") + "</small><strong>" + esc(doc.titulo) + '</strong></div><div class="d-meta">' + meta.map(function (m) { return "<span>" + m[0] + ": <b>" + esc(m[1]) + "</b></span>"; }).join("") + (l2 ? '<img src="' + l2 + '" alt="Segundo logotipo">' : "") + "</div></div>";
     var pie = '<div class="d-pie">' + (im.pie ? "<span>" + esc(im.pie) + "</span>" : "") + "<span>" + [im.direccion, im.telefono, im.correo, im.web].filter(Boolean).map(esc).join(" · ") + "</span>" + (im.lema ? "<em>" + esc(im.lema) + "</em>" : "") + "</div>" + (pi ? '<img class="d-membrete" src="' + pi + '" alt="">' : "");
-    var ctl = [["Elaboró", im.elabora, im.elabora_cargo], ["Revisó", im.revisa, im.revisa_cargo], ["Aprobó", im.aprueba, im.aprueba_cargo]], fin = '<h3>Control del documento</h3><table class="d-tabla"><thead><tr>' + ctl.map(function (y) { return '<th scope="col">' + y[0] + "</th>"; }).join("") + "</tr></thead><tbody><tr>" + ctl.map(function (y) { return "<td>" + (y[1] ? esc(y[1]) + (y[2] ? "<br>" + esc(y[2]) : "") : t(hueco(y[0]))) + "</td>"; }).join("") + "</tr></tbody></table>";
+    var ctl = [["Elaboró", im.elabora, im.elabora_cargo], ["Revisó", im.revisa, im.revisa_cargo], ["Aprobó", im.aprueba, im.aprueba_cargo]];
+    // Las versiones emitidas antes de pedir este dato se muestran como se emitieron.
+    if (im.sst || !o.version) ctl.push(["Avaló, profesional en SST", im.sst, [im.sst_titulo, im.sst_lic ? "Licencia en SST n.º " + im.sst_lic : "", im.sst_exp].filter(Boolean).join(" · ") || (o.version ? "" : hueco("Licencia en SST"))]);
+    var control = [["h", "Control del documento y firmas"], ["firmas", ctl.map(function (y) { return [y[1] || hueco(y[0]), y[2] || "", y[0]]; })]], fin = "";
     if (doc.cambios && doc.cambios.length) fin += '<table class="d-tabla"><thead><tr><th scope="col">Versión</th><th scope="col">Fecha</th><th scope="col">Cambio</th></tr></thead><tbody>' + doc.cambios.map(function (y) { return "<tr><td>" + esc(y[0]) + "</td><td>" + esc(y[1]) + "</td><td>" + esc(y[2]) + "</td></tr>"; }).join("") + "</tbody></table>";
     if (o.hash) fin += '<p class="d-hash">Huella del documento (SHA-256): ' + esc(o.hash) + "</p>";
-    return '<div class="hoja-doc' + (o.version ? "" : " borrador") + '" style="--corp:' + c + ";--corp-t:" + ct + '"><table class="d-marco" role="presentation"><thead><tr><td>' + cab + "</td></tr></thead><tfoot><tr><td>" + pie + "</td></tr></tfoot><tbody><tr><td>" + (o.version ? "" : '<p class="d-aviso">Borrador sin emitir</p>') + doc.bloques.map(bloque).join("") + fin + "</td></tr></tbody></table></div>";
+    return '<div class="hoja-doc' + (o.version ? "" : " borrador") + '" style="--corp:' + c + ";--corp-t:" + ct + '"><table class="d-marco" role="presentation"><thead><tr><td>' + cab + "</td></tr></thead><tfoot><tr><td>" + pie + "</td></tr></tfoot><tbody><tr><td>" + (o.version ? "" : '<p class="d-aviso">Borrador sin emitir</p>') + conFirmas(doc.bloques, control) + fin + "</td></tr></tbody></table></div>";
   };
-  var REQ_IM = [["logo", "Logotipo principal"], ["nombre", "Nombre en el encabezado"], ["sistema", "Sistema o proceso"], ["prefijo", "Prefijo de los códigos"], ["direccion", "Dirección en el pie"], ["telefono", "Teléfono en el pie"], ["correo", "Correo en el pie"], ["elabora", "Quién elabora"], ["revisa", "Quién revisa"], ["aprueba", "Quién aprueba"]];
+  var REQ_IM = [["logo", "Logotipo principal"], ["nombre", "Nombre en el encabezado"], ["sistema", "Sistema o proceso"], ["prefijo", "Prefijo de los códigos"], ["direccion", "Dirección en el pie"], ["telefono", "Teléfono en el pie"], ["correo", "Correo en el pie"], ["elabora", "Quién elabora"], ["revisa", "Quién revisa"], ["aprueba", "Quién aprueba"], ["sst", "Profesional en SST"], ["sst_lic", "Licencia en SST del profesional"]];
   App.faltantesImagen = function (im) { return REQ_IM.filter(function (r) { return !im[r[0]]; }).map(function (r) { return r[1]; }); };
   App.personasPesv = function (x) {
     var m = {}, D = x.D; function p(n, c, d) { n = String(n || "").trim(); if (n && !m[n]) m[n] = { cargo: c || "", documento: d || "" }; }
