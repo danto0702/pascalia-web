@@ -15,7 +15,10 @@
   function puedeGestionar() { return App.st.admin || App.tieneRol("lider") || App.tieneRol("psicologo"); }
   async function rpc(nombre, args) { var r = await App.sb.rpc(nombre, args || {}); if (r.error) { var e = new Error(App.msgError(r.error)); e.original = r.error; throw e; } return r.data; }
   function pct(a, b) { return b ? Math.round(a * 100 / b) : 0; }
-  function sugerirForma(cargo) { return /auxiliar|operari|conductor|vigilan|aseo|servicios generales|ayudante|recepcion|almacen|digitad|obrer|mensajer|aprendiz/i.test(cargo || "") ? "B" : "A"; }
+  function sugerirForma(cargo) {
+    if (/^\s*(jef[ea]|coordinador|director|gerente|subgerente|supervisor|l[ií]der|profesional|t[eé]cnic|tecn[oó]log)/i.test(cargo || "")) return "A";
+    return /secretari|camiller|celador|porter|cociner|lavander|jardiner|cajer|auxiliar|operari|conductor|vigilan|aseo|servicios generales|ayudante|recepcion|almacen|digitad|obrer|mensajer|aprendiz/i.test(cargo || "") ? "B" : "A";
+  }
   var NOTAS_PENDIENTES = null;
 
   // ---------------------------------------------------------------- lista de aplicaciones
@@ -105,17 +108,18 @@
   function urlEnlace(token) { return new URL("psicosocial/index.html", location.href.split("#")[0]).href + "?t=" + encodeURIComponent(token); }
   async function tParticipantes(el, a) {
     var sb = App.sb, emp = App.empresaId(), psi = esPsi(), cerrada = a.estado === "cerrada";
-    var r = await Promise.all([App.q(sb.from("sgsst_colaboradores").select("id,nombre,documento,cargo").eq("empresa_id", emp).eq("activo", true).order("nombre").limit(2000)), rpc("sgsst_psico_asignados", { p_aplicacion: a.id }), psi ? App.q(sb.from("sgsst_psico_participantes").select("*").eq("aplicacion_id", a.id)) : Promise.resolve([])]);
+    var r = await Promise.all([App.q(sb.from("sgsst_colaboradores").select("id,nombre,documento,cargo").eq("empresa_id", emp).eq("activo", true).order("nombre").limit(2000)), rpc("sgsst_psico_asignados", { p_aplicacion: a.id }), psi ? App.q(sb.from("sgsst_psico_participantes").select("*").eq("aplicacion_id", a.id)) : Promise.resolve([]), psi ? App.mapaColaboradores() : Promise.resolve({})]);
     var cols = r[0] || [], asignados = {}; (r[1] || []).forEach(function (c) { asignados[c] = true; });
-    var parts = r[2] || [], porCol = {}; parts.forEach(function (p) { porCol[p.colaborador_id] = p; });
+    var nombres = r[3] || {}, parts = (r[2] || []).slice().sort(function (x, y) { return String(nombres[x.colaborador_id] || "").localeCompare(String(nombres[y.colaborador_id] || ""), "es"); });
     var h = "";
     if (psi) {
       h += '<section class="panel sin-pad" aria-labelledby="h-pa"><div style="padding:1.1rem 1.25rem 0"><div class="cab" style="margin-bottom:.5rem"><div><h2 id="h-pa">Participantes y enlaces de acceso</h2><p class="sec peq" style="margin:.25rem 0 0">Solo tú, como psicólogo, ves quién ha respondido. Cada enlace es personal: se muestra una sola vez al generarlo.</p></div><div class="acciones">' +
         (a.estado === "en_curso" ? '<button class="btn btn-primario" type="button" id="b-enl">Generar enlaces de acceso</button><button class="btn" type="button" id="b-enl-r">Regenerar todos</button>' : "") + "</div></div></div>";
       h += parts.length ? '<div class="tabla-wrap"><table><thead><tr><th scope="col">Persona</th><th scope="col">Forma</th><th scope="col">Modalidad</th><th scope="col">Estado</th><th scope="col">Enlace</th><th scope="col"><span class="solo-lectores">Acciones</span></th></tr></thead><tbody>' +
-        parts.map(function (p) { var c = cols.filter(function (x) { return x.id === p.colaborador_id; })[0] || { nombre: "Colaborador" };
+        parts.map(function (p) { var c = cols.filter(function (x) { return x.id === p.colaborador_id; })[0] || { nombre: nombres[p.colaborador_id] || "Colaborador", cargo: "Inactivo" };
           return "<tr><td><strong>" + esc(c.nombre) + '</strong><div class="sec peq">' + esc(c.cargo || "") + '</div></td><td>' + p.forma + "</td><td>" + (p.modalidad === "asistida" ? "Asistida" : "En línea") + "</td><td>" + chip(EST_PART, p.estado) + (p.sin_jefe_formal ? '<div class="peq sec">Sin jefe formal</div>' : "") + "</td><td>" + (p.modalidad === "asistida" ? '<span class="sec">No usa enlace</span>' : p.token_hash ? '<span class="sec">Emitido</span>' : '<span class="sec">Sin emitir</span>') +
-            '</td><td><div class="acciones" style="flex-wrap:nowrap">' + (p.estado === "vencido" ? '<button class="btn btn-peq" type="button" data-reab="' + esc(p.id) + '">Reabrir</button>' : "") +
+            '</td><td><div class="acciones" style="white-space:nowrap">' + (p.estado === "vencido" ? '<button class="btn btn-peq" type="button" data-reab="' + esc(p.id) + '">Reabrir</button>' : "") +
+            (a.estado === "en_curso" && p.modalidad === "en_linea" && p.token_hash && ["pendiente", "consentimiento", "en_curso"].indexOf(p.estado) >= 0 ? '<button class="btn btn-peq" type="button" data-rep="' + esc(p.id) + '" aria-label="Nuevo enlace para ' + esc(c.nombre) + '">Nuevo enlace</button>' : "") +
             (p.forma === "A" ? '<button class="btn btn-lig btn-peq" type="button" data-jefe="' + esc(p.id) + '" data-v="' + (p.sin_jefe_formal ? "0" : "1") + '" title="El trabajador no reconoce una figura formal de jefe: liderazgo vale 0 (Batería §3.7)">' + (p.sin_jefe_formal ? "Tiene jefe" : "Sin jefe formal") + "</button>" : "") + "</div></td></tr>"; }).join("") + "</tbody></table></div>" : '<div style="padding:0 1.25rem 1.25rem"><p class="sec">Aún no hay participantes.</p></div>';
       h += "</section>";
     } else h += App.alerta("info", "Confidencialidad", " Aquí asignas a quién se le aplica, pero no ves quién ha respondido ni qué respondió: eso solo lo ve el psicólogo. En la pestaña Avance ves los conteos.");
@@ -126,7 +130,7 @@
         return "<tr><td>" + (asg ? "" : '<input type="checkbox" data-sel="' + esc(c.id) + '" aria-label="Asignar a ' + esc(c.nombre) + '"' + (cerrada ? " disabled" : "") + ">") + "</td><td><strong>" + esc(c.nombre) + '</strong><div class="sec peq">' + esc(c.documento || "") + "</div></td><td>" + esc(c.cargo || "—") + "</td><td>" +
           (asg ? '<span class="sec">Asignado</span>' : '<label class="solo-lectores" for="f-' + esc(c.id) + '">Forma de ' + esc(c.nombre) + '</label><select id="f-' + esc(c.id) + '" data-forma="' + esc(c.id) + '" style="min-width:5rem"><option value="A"' + (f === "A" ? " selected" : "") + '>Forma A</option><option value="B"' + (f === "B" ? " selected" : "") + ">Forma B</option></select>") + "</td><td>" +
           (asg ? "" : '<label class="solo-lectores" for="m-' + esc(c.id) + '">Modalidad de ' + esc(c.nombre) + '</label><select id="m-' + esc(c.id) + '" data-mod="' + esc(c.id) + '"><option value="en_linea">En línea</option><option value="asistida">Asistida por el psicólogo</option></select>') + "</td><td>" +
-          (asg ? App.chip("c-ok", "Asignado", "check") + (puedeGestionar() && !cerrada ? ' <button class="btn btn-lig btn-peq" type="button" data-quitar="' + esc(c.id) + '" aria-label="Quitar a ' + esc(c.nombre) + '">Quitar</button>' : "") : "") + "</td></tr>"; }).join("") +
+          (asg ? App.chip("c-ok", "Asignado", "check") + ((psi || puedeGestionar() && a.estado === "borrador") && !cerrada ? ' <button class="btn btn-lig btn-peq" type="button" data-quitar="' + esc(c.id) + '" aria-label="Quitar a ' + esc(c.nombre) + '">Quitar</button>' : "") : "") + "</td></tr>"; }).join("") +
       '</tbody></table></div><div style="padding:.9rem 1.25rem;display:flex;gap:.6rem;align-items:center;flex-wrap:wrap"><button class="btn btn-primario" type="button" id="b-asig"' + (cerrada || !puedeGestionar() ? " disabled" : "") + '>Asignar seleccionados</button><button class="btn btn-lig" type="button" id="b-todos">Seleccionar todos</button><span class="sec peq" id="n-sel" aria-live="polite"></span></div>';
     h += "</section>";
     el.innerHTML = h;
@@ -140,13 +144,18 @@
       ba.disabled = true; try { var n = await rpc("sgsst_psico_asignar", { p_aplicacion: a.id, p_asignaciones: lista }); App.toast(n + (n === 1 ? " persona asignada." : " personas asignadas.")); App.recargar(); } catch (er) { App.toast(er.message, true); ba.disabled = false; }
     });
     App.$$("[data-quitar]", el).forEach(function (b) { b.addEventListener("click", async function () {
+      if (a.estado !== "borrador" && !await App.confirmar("¿Quitar a esta persona?", "Su enlace dejará de funcionar. Puedes volver a asignarla después.", "Quitar")) return;
       try { var ok = await rpc("sgsst_psico_desasignar", { p_aplicacion: a.id, p_colaborador: b.dataset.quitar }); if (ok) { App.toast("Colaborador retirado."); App.recargar(); } else App.toast("No se puede quitar: ya empezó a responder.", true); } catch (er) { App.toast(er.message, true); }
     }); });
     App.$$("[data-reab]", el).forEach(function (b) { b.addEventListener("click", async function () {
-      if (!await App.confirmar("¿Reabrir a esta persona?", "Conserva lo ya respondido y el tiempo vuelve a empezar al reanudar. Si lo necesitas, genera de nuevo su enlace.", "Reabrir")) return;
+      if (!await App.confirmar("¿Reabrir a esta persona?", "Conserva lo ya respondido y el tiempo vuelve a empezar al reanudar. Puede usar el mismo enlace; si lo perdió, pulsa «Nuevo enlace».", "Reabrir")) return;
       try { await rpc("sgsst_psico_reabrir", { p_participante: b.dataset.reab }); App.toast("Reabierto."); App.recargar(); } catch (er) { App.toast(er.message, true); }
     }); });
     App.$$("[data-jefe]", el).forEach(function (b) { b.addEventListener("click", async function () { try { await rpc("sgsst_psico_marcar_sin_jefe", { p_participante: b.dataset.jefe, p_valor: b.dataset.v === "1" }); App.toast("Actualizado."); App.recargar(); } catch (er) { App.toast(er.message, true); } }); });
+    App.$$("[data-rep]", el).forEach(function (b) { b.addEventListener("click", async function () {
+      if (!await App.confirmar("¿Generar un enlace nuevo?", "El enlace anterior de esta persona deja de funcionar. Conserva lo que ya respondió y los enlaces de las demás personas no cambian.", "Generar")) return;
+      try { modalEnlaces(await rpc("sgsst_psico_reponer_enlace", { p_participante: b.dataset.rep }) || [], a); } catch (er) { App.toast(er.message, true); }
+    }); });
     async function enlaces(regen) {
       try { var rows = await rpc("sgsst_psico_emitir_enlaces", { p_aplicacion: a.id, p_regenerar: !!regen }); modalEnlaces(rows || [], a); } catch (er) { App.toast(er.message, true); }
     }
@@ -155,13 +164,18 @@
   }
   function modalEnlaces(rows, a) {
     var cuerpo = rows.length ? App.alerta("prox", "Guarda o envía los enlaces ahora", " Por seguridad solo se muestran una vez. Cada enlace es personal y permite responder sin cuenta.") +
-      '<div class="tabla-wrap"><table><thead><tr><th scope="col">Persona</th><th scope="col">Enlace personal</th></tr></thead><tbody>' + rows.map(function (r, i) { var u = urlEnlace(r.token); return "<tr><td><strong>" + esc(r.colaborador) + '</strong><div class="sec peq">Forma ' + esc(r.forma) + " · " + esc(r.documento || "") + '</div></td><td><div class="enlace"><label class="solo-lectores" for="en-' + i + '">Enlace de ' + esc(r.colaborador) + '</label><input id="en-' + i + '" readonly value="' + esc(u) + '"><button class="btn btn-peq" type="button" data-cp="' + i + '">Copiar</button></div></td></tr>'; }).join("") + "</tbody></table></div>"
-      : App.vacio("No hay enlaces nuevos por generar", "Todos los participantes en línea que no han terminado ya tienen enlace. Usa «Regenerar todos» si necesitas verlos de nuevo.");
+      '<ul class="enlaces">' + rows.map(function (r, i) { return '<li><div><strong>' + esc(r.colaborador) + '</strong><div class="sec peq">Forma ' + esc(r.forma) + (r.documento ? " · " + esc(r.documento) : "") + '</div></div><div class="enlace"><label class="solo-lectores" for="en-' + i + '">Enlace de ' + esc(r.colaborador) + '</label><input id="en-' + i + '" readonly value="' + esc(urlEnlace(r.token)) + '"><button class="btn btn-peq" type="button" data-cp="' + i + '" aria-live="polite">Copiar</button></div></li>'; }).join("") + "</ul>"
+      : App.vacio("No hay enlaces nuevos por generar", "Todos los participantes en línea que no han terminado ya tienen enlace. Si alguien perdió el suyo, pulsa «Nuevo enlace» en su fila.");
     var d = App.modal({ titulo: "Enlaces de acceso", cuerpo: cuerpo, guardar: rows.length ? "Descargar CSV" : false, cancelar: "Cerrar", alGuardar: function () {
       var csv = "Persona;Documento;Forma;Enlace\n" + rows.map(function (r) { return [r.colaborador, r.documento || "", r.forma, urlEnlace(r.token)].map(function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; }).join(";"); }).join("\n");
-      App.descargar("enlaces-" + String(a.nombre).replace(/[^\w]+/g, "-").toLowerCase() + ".csv", "﻿" + csv, "text/csv;charset=utf-8"); return false;
+      App.descargar("enlaces-" + String(a.nombre).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").toLowerCase() + ".csv", "﻿" + csv, "text/csv;charset=utf-8"); return false;
     } });
-    App.$$("[data-cp]", d).forEach(function (b) { b.addEventListener("click", function () { var inp = App.$("#en-" + b.dataset.cp, d); inp.select(); try { navigator.clipboard.writeText(inp.value); } catch (_) { document.execCommand("copy"); } App.toast("Enlace copiado."); }); });
+    App.$$("[data-cp]", d).forEach(function (b) { b.addEventListener("click", async function () {
+      var inp = App.$("#en-" + b.dataset.cp, d), ok = false; inp.focus(); inp.select();
+      try { await navigator.clipboard.writeText(inp.value); ok = true; } catch (_) { try { ok = document.execCommand("copy"); } catch (_e) { ok = false; } }
+      b.textContent = ok ? "Copiado" : "Cópialo a mano"; b.focus(); if (!ok) { inp.focus(); inp.select(); }
+      setTimeout(function () { b.textContent = "Copiar"; }, 2500);
+    }); });
     d.addEventListener("close", function () { App.recargar(); });
   }
 
