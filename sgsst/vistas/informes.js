@@ -42,7 +42,7 @@
   async function lista(el) {
     var e = App.st.empresa, escribe = App.esLider();
     var rows = await App.q(App.sb.from("sgsst_informes").select("*").eq("empresa_id", e.id).neq("tipo", "psicosocial").order("id", { ascending: false }).limit(200)) || [];
-    var h = '<div class="cab"><div><h1>Informes</h1><p>Informes del PESV para revisión y firma del especialista SG-SST.</p></div><div class="acciones">' + (escribe ? '<button class="btn btn-primario" type="button" id="b-gen">' + App.icono("plus") + " Generar borrador de diagnóstico</button>" : "") + "</div></div>";
+    var h = '<div class="cab"><div><h1>Informes del PESV</h1><p>Informes del PESV para revisión y firma del especialista SG-SST.</p></div><div class="acciones">' + (escribe ? '<button class="btn btn-primario" type="button" id="b-gen">' + App.icono("plus") + " Generar borrador de diagnóstico</button>" : "") + "</div></div>";
     if (!rows.length) h += '<div class="panel">' + App.vacio("Aún no hay informes", escribe ? "Genera el borrador de diagnóstico con los datos actuales de tu empresa. Después lo envías a firma del especialista." : "Cuando el líder del PESV genere un informe aparecerá aquí.") + "</div>";
     else h += '<div class="panel sin-pad"><div class="tabla-wrap"><table><thead><tr><th scope="col">Informe</th><th scope="col">Periodo</th><th scope="col">Estado</th><th scope="col">Firmado</th><th scope="col"><span class="solo-lectores">Abrir</span></th></tr></thead><tbody>' + rows.map(function (r) { return "<tr><td><strong>" + esc(TIPOS[r.tipo] || r.tipo) + "</strong></td><td>" + esc(r.periodo || "—") + "</td><td>" + chipEst(r.estado) + "</td><td>" + (r.firmado_en ? App.fechaHora(r.firmado_en) : "—") + '</td><td><a class="btn btn-peq" href="#/informes/' + esc(r.id) + '">Abrir</a></td></tr>'; }).join("") + "</tbody></table></div></div>";
     el.innerHTML = h;
@@ -55,7 +55,7 @@
   }
 
   async function detalle(el, id) {
-    var sb = App.sb, inf = await App.q(sb.from("sgsst_informes").select("*").eq("id", id).eq("empresa_id", App.empresaId()).maybeSingle());
+    var sb = App.sb, inf = await App.q(sb.from("sgsst_informes").select("*").eq("id", id).eq("empresa_id", App.empresaId()).neq("tipo", "psicosocial").maybeSingle());
     if (!inf) { el.innerHTML = '<div class="panel">' + App.vacio("No encontramos este informe", "Puede que lo hayan eliminado o que no pertenezca a esta empresa.", '<a class="btn" href="#/informes">Volver a informes</a>') + "</div>"; return; }
     var esEsp = App.puedeFirmar(), lider = App.esLider(), firmante = null, integridad = "";
     if (inf.estado === "firmado") {

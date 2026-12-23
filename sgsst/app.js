@@ -173,32 +173,54 @@
   App.tipoVehiculo = function (t) { return TIPOS_V[t] || t || ""; };
   App.puedeEscribir = function () { return App.st.admin || App.tieneRol("lider"); };
   App.esLider = App.puedeEscribir;
-  App.puedeFirmar = function () { return App.tieneRol("especialista_sst") || App.tieneRol("psicologo"); };
+  App.puedeFirmar = function () { return App.tieneRol("especialista_sst"); }; // informes del PESV; los psicosociales los firma el psicólogo
   App.empresaId = function () { return App.st.empresa && App.st.empresa.id; };
 
   // ---------- registro de vistas y router ----------
   App.registrar = function (id, def) { def.id = id; App.vistas[id] = def; if (def.icono) App.orden.push(id); };
-  var NAV = [["inicio", "Inicio", "home"], ["plan", "Plan PESV · 24 pasos", "plan"], ["plan-anual", "Plan anual", "calendar"], ["diagnostico", "Diagnóstico", "diag"], ["vehiculos", "Vehículos", "car"], ["conductores", "Conductores", "id"], ["inspecciones", "Inspecciones", "inspect"], ["mantenimiento", "Mantenimiento", "wrench"], ["kilometraje", "Kilometraje mensual", "gauge"], ["capacitacion", "Capacitación", "book"], ["siniestros", "Siniestros", "alert"], ["riesgos", "Riesgos viales", "risk"], ["indicadores", "Indicadores", "chart"], ["informes", "Informes", "file"], ["configuracion", "Configuración", "settings"], ["seguridad", "Seguridad de la cuenta", "lock"]];
-  // Convivencia solo se muestra a miembros del comité; Psicosocial, según el rol.
-  var NAV_PSICO = [["psicosocial", "Psicosocial", "users"], ["convivencia", "Convivencia laboral", "lock"]];
-  var ITEM_NAV = {}, NOMBRE_NAV = {}; NAV.concat(NAV_PSICO).forEach(function (n) { ITEM_NAV[n[0]] = n; NOMBRE_NAV[n[0]] = n[1]; });
-  // El menú se agrupa por momento de trabajo, no por orden de creación de los módulos.
-  var GRUPOS = [
-    ["operar", "Operación diaria", ["inspecciones", "vehiculos", "conductores", "mantenimiento", "kilometraje"]],
-    ["planear", "Planear el PESV", ["plan", "diagnostico", "riesgos", "plan-anual", "capacitacion"]],
-    ["medir", "Medir y reportar", ["siniestros", "indicadores", "informes"]],
-    ["bienestar", "Bienestar laboral", ["psicosocial", "convivencia"]]
+  // Dos subsistemas independientes. Cada uno tiene su tablero, su menú, su barra del celular y su configuración;
+  // comparten la empresa, las personas con acceso y la seguridad de la cuenta.
+  var ITEMS = [
+    ["pesv", "Tablero", "home"], ["inspecciones", "Inspecciones", "inspect"], ["vehiculos", "Vehículos", "car"], ["conductores", "Conductores", "id"], ["mantenimiento", "Mantenimiento", "wrench"], ["kilometraje", "Kilometraje mensual", "gauge"],
+    ["plan", "Plan PESV · 24 pasos", "plan"], ["diagnostico", "Diagnóstico", "diag"], ["riesgos", "Riesgos viales", "risk"], ["plan-anual", "Plan anual", "calendar"], ["capacitacion", "Capacitación", "book"],
+    ["siniestros", "Siniestros", "alert"], ["indicadores", "Indicadores", "chart"], ["informes", "Informes del PESV", "file"], ["configuracion", "Nivel y constante K", "settings"],
+    ["psico", "Tablero", "home"], ["psicosocial", "Aplicaciones", "inspect"], ["psico-personas", "Trabajadores", "id"], ["psico-asistidas", "Sesiones asistidas", "book"],
+    ["psico-resultados", "Resultados por grupos", "chart"], ["psico-individuales", "Informes individuales", "diag"], ["psico-informes", "Informes de grupo", "file"],
+    ["convivencia", "Casos", "lock"], ["convivencia-actas", "Actas", "plan"], ["convivencia-comite", "Comité y miembros", "users"], ["psico-config", "Psicólogo y batería", "settings"],
+    ["empresa", "Empresa y accesos", "building"], ["seguridad", "Seguridad de la cuenta", "lock"]
   ];
-  // Accesos de la barra inferior según lo que cada rol usa a diario. El quinto espacio siempre es "Más".
-  var NAV_INF = { base: ["inicio", "plan", "inspecciones", "vehiculos"], psicologo: ["inicio", "psicosocial", "indicadores", "informes"], gerente: ["inicio", "plan", "indicadores", "informes"], auditor: ["inicio", "plan", "indicadores", "informes"] };
-  var CORTO = { plan: "Plan" };
-  var ROLES_PSICO = ["lider", "gerente", "psicologo", "especialista_sst", "auditor"];
+  var ITEM_NAV = {}, NOMBRE_NAV = {}; ITEMS.forEach(function (n) { ITEM_NAV[n[0]] = n; NOMBRE_NAV[n[0]] = n[1]; });
+  var COMUNES = ["empresa", "seguridad"];
+  // inf: accesos de la barra inferior según lo que cada rol usa a diario. El quinto espacio siempre es "Más".
+  var SISTEMAS = App.SISTEMAS = {
+    pesv: { nombre: "Seguridad vial", largo: "Plan Estratégico de Seguridad Vial", icono: "car", config: "configuracion", grupos: [
+      ["operar", "Operación diaria", ["inspecciones", "vehiculos", "conductores", "mantenimiento", "kilometraje"]],
+      ["planear", "Planear", ["plan", "diagnostico", "riesgos", "plan-anual", "capacitacion"]],
+      ["medir", "Medir y reportar", ["siniestros", "indicadores", "informes"]]],
+      inf: { base: ["pesv", "plan", "inspecciones", "vehiculos"], gerente: ["pesv", "plan", "indicadores", "informes"], auditor: ["pesv", "plan", "indicadores", "informes"], especialista_sst: ["pesv", "plan", "indicadores", "informes"] } },
+    psico: { nombre: "Riesgo psicosocial", largo: "Valoración del riesgo psicosocial", icono: "users", config: "psico-config", grupos: [
+      ["bateria", "Aplicar la batería", ["psicosocial", "psico-personas", "psico-asistidas"]],
+      ["analizar", "Analizar e informar", ["psico-resultados", "psico-individuales", "psico-informes"]],
+      ["comite", "Comité de Convivencia", ["convivencia", "convivencia-actas", "convivencia-comite"]]],
+      inf: { base: ["psico", "psicosocial", "psico-personas", "psico-resultados"], psicologo: ["psico", "psicosocial", "psico-asistidas", "psico-individuales"], gerente: ["psico", "psicosocial", "psico-resultados", "psico-informes"], auditor: ["psico", "psicosocial", "psico-resultados", "psico-informes"] } }
+  };
+  var SIS_DE = {}; Object.keys(SISTEMAS).forEach(function (k) { var x = SISTEMAS[k]; [k, x.config].concat.apply([k, x.config], x.grupos.map(function (g) { return g[2]; })).forEach(function (id) { SIS_DE[id] = k; }); });
+  var CORTO = { plan: "Plan", "psico-resultados": "Resultados", "psico-asistidas": "Asistidas", "psico-individuales": "Informes", "psico-informes": "Informes", informes: "Informes" };
+  // El menú marca la sección a la que pertenece cada pestaña de una aplicación.
+  var TAB_SECCION = { asistida: "psico-asistidas", resultados: "psico-resultados", individuales: "psico-individuales", informe: "psico-informes" };
+  function seccionDe(r) { return r.id === "psicosocial" && TAB_SECCION[r.args[1]] || r.id; }
+  var ROLES_PSICO = ["lider", "gerente", "psicologo", "especialista_sst", "auditor"], ROLES_PESV = ["lider", "gerente", "especialista_sst", "auditor"];
   App.puedeVerPsico = function () { return App.st.admin || ROLES_PSICO.some(function (r) { return App.tieneRol(r); }); };
+  App.sistemas = function () {
+    var l = []; if (App.st.admin || ROLES_PESV.some(function (r) { return App.tieneRol(r); })) l.push("pesv");
+    if (App.puedeVerPsico()) l.push("psico"); return l;
+  };
+  function recordado() { try { return localStorage.getItem("sgsst_sistema"); } catch (_) { return null; } }
   function enlaceNav(id) { var n = ITEM_NAV[id]; return '<a href="#/' + id + '" data-v="' + id + '">' + App.icono(n[2]) + "<span>" + esc(n[1]) + "</span></a>"; }
   // Etiqueta partida en letras para animarlas una por una; el lector de pantalla usa el aria-label del enlace.
   function letras(t) { return '<span class="etq-nav" aria-hidden="true">' + t.split("").map(function (c, i) { return '<b style="--l:' + i + '">' + esc(c) + "</b>"; }).join("") + "</span>"; }
   function listaNav(ids) { return ids.map(function (id) { return '<li data-item="' + id + '">' + enlaceNav(id) + "</li>"; }).join(""); }
-  function abiertos() { try { return JSON.parse(localStorage.getItem("sgsst_menu")) || null; } catch (_) { return null; } }
+  function abiertos() { try { return JSON.parse(localStorage.getItem("sgsst_menu_" + App.st.sis)) || null; } catch (_) { return null; } }
   function abrirGrupo(g, si) { g.classList.toggle("cerrado", !si); $("button", g).setAttribute("aria-expanded", si); }
   // Lleva el indicador amarillo hasta la sección activa (menú lateral y barra inferior).
   function moverMarcas(animar) {
@@ -213,7 +235,7 @@
     var inf = $(".nav-inf"); if (inf) { var i = $$("a,button", inf).findIndex(function (x) { return x.hasAttribute("aria-current"); }); i = Math.max(i, 0); inf.style.setProperty("--i", i); }
   }
   function marcarNav(navId) {
-    $$(".lateral a, .hoja a").forEach(function (a) { if (a.dataset.v === navId) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    $$(".lateral a, .hoja a[data-v]").forEach(function (a) { if (a.dataset.v === navId) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     var hay = false;
     $$(".nav-inf a").forEach(function (a) { if (a.dataset.v === navId) { hay = true; a.setAttribute("aria-current", "page"); } else a.removeAttribute("aria-current"); });
     // Si la sección vive dentro de "Más", el indicador se posa en "Más".
@@ -224,17 +246,37 @@
     moverMarcas(true);
     var a = $('.lat-scroll a[aria-current="page"]'); if (a && a.offsetParent) a.scrollIntoView({ block: "nearest" });
   }
+  // Pinta el menú del subsistema activo. Sin subsistema (portada) no hay menú.
   App.ajustarNav = function () {
     if (!$("#lateral")) return;
-    var ver = { psicosocial: App.puedeVerPsico(), convivencia: !!App.st.convivencia };
-    Object.keys(ver).forEach(function (k) { $$('[data-item="' + k + '"]').forEach(function (li) { li.hidden = !ver[k]; }); });
-    $$('[data-grupo="bienestar"]').forEach(function (g) { g.hidden = !ver.psicosocial && !ver.convivencia; });
-    var ids = NAV_INF[App.st.rol] || NAV_INF.base, inf = $(".nav-inf");
-    if (inf.dataset.ids !== ids.join()) {
-      inf.dataset.ids = ids.join(); $$("a", inf).forEach(function (a) { a.remove(); });
-      $("#b-mas").insertAdjacentHTML("beforebegin", ids.map(function (id) { var n = ITEM_NAV[id]; return '<a href="#/' + id + '" data-v="' + id + '" aria-label="' + esc(CORTO[id] || n[1]) + '">' + App.icono(n[2]) + letras(CORTO[id] || n[1]) + "</a>"; }).join(""));
+    var disp = App.sistemas(), sis = App.st.sis && disp.indexOf(App.st.sis) >= 0 ? App.st.sis : null, S = SISTEMAS[sis];
+    document.body.dataset.sis = sis || "";
+    var ver = { "psico-individuales": App.st.admin || App.tieneRol("psicologo") };
+    ["convivencia", "convivencia-actas", "convivencia-comite"].forEach(function (k) { ver[k] = !!App.st.convivencia; });
+    var firma = [sis, disp.join(), App.st.rol, ver["psico-individuales"], ver.convivencia].join("|"), lat = $("#lateral");
+    if (lat.dataset.firma !== firma) {
+      lat.dataset.firma = firma;
+      var cambio = disp.length > 1 ? disp.map(function (k) { return '<a href="#/' + k + '"' + (k === sis ? ' aria-current="true"' : "") + ' aria-label="' + esc(SISTEMAS[k].nombre) + '">' + App.icono(SISTEMAS[k].icono) + "<span>" + esc(SISTEMAS[k].nombre) + "</span></a>"; }).join("") : "";
+      $$(".sis-cambio").forEach(function (n) { n.innerHTML = cambio; n.hidden = !cambio; });
+      var inf = $(".nav-inf"); $$("a", inf).forEach(function (a) { a.remove(); });
+      if (S) {
+        var guardados = abiertos(), grupos = S.grupos.map(function (g) { return [g[0], g[1], g[2].filter(function (id) { return ver[id] !== false; })]; }).filter(function (g) { return g[2].length; });
+        $(".lat-scroll").innerHTML = '<i class="lat-marca" aria-hidden="true"></i><ul class="lat-solo">' + listaNav([sis]) + "</ul>" + grupos.map(function (g) {
+          var ab = guardados ? guardados.indexOf(g[0]) >= 0 : true;
+          return '<div class="lat-grupo' + (ab ? "" : " cerrado") + '" data-grupo="' + g[0] + '"><button type="button" aria-expanded="' + ab + '" aria-controls="lg-' + g[0] + '"><span>' + g[1] + "</span>" + App.icono("chevron") + '</button><ul id="lg-' + g[0] + '">' + listaNav(g[2]) + "</ul></div>";
+        }).join("");
+        $(".lat-pie").innerHTML = listaNav([S.config].concat(COMUNES));
+        $("#hoja-t").textContent = S.largo;
+        $(".hoja-cuerpo").innerHTML = '<section><ul>' + listaNav([sis, S.config]) + "</ul></section>" + grupos.map(function (g) { return '<section aria-labelledby="hg-' + g[0] + '"><h3 id="hg-' + g[0] + '">' + g[1] + "</h3><ul>" + listaNav(g[2]) + "</ul></section>"; }).join("");
+        var ids = S.inf[App.st.rol] || S.inf.base;
+        $("#b-mas").insertAdjacentHTML("beforebegin", ids.map(function (id) { var n = ITEM_NAV[id], t = CORTO[id] || n[1]; return '<a href="#/' + id + '" data-v="' + id + '" aria-label="' + esc(n[1]) + '">' + App.icono(n[2]) + letras(t) + "</a>"; }).join(""));
+        $$(".lat-grupo > button").forEach(function (b) { b.addEventListener("click", function () {
+          var g = b.parentNode; delete g.dataset.auto; abrirGrupo(g, g.classList.contains("cerrado")); moverMarcas(false);
+          try { localStorage.setItem("sgsst_menu_" + App.st.sis, JSON.stringify($$(".lat-grupo:not(.cerrado):not([data-auto])").map(function (x) { return x.dataset.grupo; }))); } catch (_) {}
+        }); });
+      }
     }
-    marcarNav(App.ruta().id.replace(/^(convivencia).*/, "$1"));
+    marcarNav(seccionDe(App.ruta()));
   };
   // En el celular cada fila de una tabla se lee como ficha: cada celda lleva el nombre de su columna.
   function etiquetarTablas(raiz) {
@@ -250,16 +292,21 @@
   var token = 0;
   async function enrutar(primera) {
     if (!App.st.listo) return;
-    var r = App.ruta(), v = App.vistas[r.id];
+    var r = App.ruta(), v = App.vistas[r.id], disp = App.sistemas();
     if (!v) { r = { id: "inicio", args: [] }; v = App.vistas.inicio; }
-    var navId = r.id.replace(/^(convivencia).*/, "$1");
+    if (r.id === "inicio" && disp.length === 1) { location.replace("#/" + disp[0]); return; }
+    // Las secciones comunes conservan el menú del subsistema de donde vienes.
+    var sis = SIS_DE[r.id] || (COMUNES.indexOf(r.id) >= 0 ? App.st.sis || (disp.indexOf(recordado()) >= 0 ? recordado() : disp[0]) : null);
+    App.st.sis = sis || null; if (SIS_DE[r.id]) { try { localStorage.setItem("sgsst_sistema", sis); } catch (_) {} }
+    App.ajustarNav();
     if (!App.st.empresa && r.id !== "empresa-nueva") { if (App.st.admin) { if (location.hash !== "#/empresa-nueva") return App.ir("#/empresa-nueva"); r = { id: "empresa-nueva", args: [] }; v = App.vistas["empresa-nueva"]; } }
     var rolSolo = !App.st.admin && (App.st.rol === "conductor" || App.st.rol === "trabajador");
-    marcarNav(navId); var hj = $("#hoja"); if (hj && hj.open) hj.close();
+    var hj = $("#hoja"); if (hj && hj.open) hj.close();
     var main = $("#contenido"), cont = document.createElement("div"); main.replaceChildren(cont);
     var mi = ++token;
-    document.title = (NOMBRE_NAV[r.id] || v.titulo || "Integral SGSST") + " · Integral SGSST";
+    document.title = (NOMBRE_NAV[seccionDe(r)] || v.titulo || "Inicio") + (sis ? " · " + SISTEMAS[sis].nombre : "") + " · Integral SGSST";
     if (rolSolo) { cont.innerHTML = '<div class="cab"><h1>Esta es la app para líderes</h1></div><div class="panel">' + App.vacio("Tu rol es " + App.st.rol, "Para hacer tu inspección diaria usa la app del conductor: abre el vehículo, responde la lista de chequeo y firma.", '<a class="btn btn-primario" href="conductor/">Abrir app del conductor</a>') + "</div>"; return; }
+    if (SIS_DE[r.id] && disp.indexOf(sis) < 0) { cont.innerHTML = '<div class="panel">' + App.vacio("Este sistema no está disponible para tu rol", SISTEMAS[sis].largo + " lo usan otras personas de tu empresa. Si necesitas entrar, pídelo al líder.", '<a class="btn" href="#/inicio">Volver al inicio</a>') + "</div>"; return; }
     cont.innerHTML = App.skeleton(5);
     try { await v.render(cont, r.args); }
     catch (e) { if (mi !== token) return; console.error(e); App.errorPanel(cont, e, function () { enrutar(); }); }
@@ -274,24 +321,14 @@
 
   // ---------- shell y sesión ----------
   function shell() {
-    var guardados = abiertos();
-    var lat = '<ul class="lat-solo">' + listaNav(["inicio"]) + "</ul>" + GRUPOS.map(function (g) {
-      var ab = guardados ? guardados.indexOf(g[0]) >= 0 : g[0] === "operar";
-      return '<div class="lat-grupo' + (ab ? "" : " cerrado") + '" data-grupo="' + g[0] + '"><button type="button" aria-expanded="' + ab + '" aria-controls="lg-' + g[0] + '"><span>' + g[1] + "</span>" + App.icono("chevron") + '</button><ul id="lg-' + g[0] + '">' + listaNav(g[2]) + "</ul></div>";
-    }).join("");
-    var hoja = GRUPOS.map(function (g) { return '<section data-grupo="' + g[0] + '" aria-labelledby="hg-' + g[0] + '"><h3 id="hg-' + g[0] + '">' + g[1] + "</h3><ul>" + listaNav(g[2]) + "</ul></section>"; }).join("");
-    $("#app").innerHTML = '<header class="top"><a class="logo" href="#/inicio" aria-label="Integral SGSST by PascalIA, ir a Inicio"><img src="icono.svg" alt="" width="32" height="32"><span>Integral SGSST <small>by PascalIA</small></span></a>' +
+    $("#app").innerHTML = '<header class="top"><a class="logo" href="#/inicio" aria-label="Integral SGSST by PascalIA, ir a Inicio"><img src="icono.svg" alt="" width="32" height="32"><span>Integral SGSST <small>by PascalIA</small></span></a><nav class="sis-cambio" aria-label="Sistemas" hidden></nav>' +
       '<div class="sel-empresa"><label for="sel-empresa" class="solo-lectores">Empresa activa</label><select id="sel-empresa"></select></div>' +
       '<div class="usuario"><span id="u-correo"></span><button class="btn btn-lig btn-peq" type="button" id="b-salir">' + App.icono("logout") + '<span class="solo-lectores">Cerrar sesión</span></button></div></header>' +
-      '<nav class="lateral" id="lateral" aria-label="Secciones"><div class="lat-scroll"><i class="lat-marca" aria-hidden="true"></i>' + lat + '</div><ul class="lat-pie">' + listaNav(["configuracion", "seguridad"]) + "</ul></nav>" +
+      '<nav class="lateral" id="lateral" aria-label="Secciones"><div class="lat-scroll"></div><ul class="lat-pie"></ul></nav>' +
       '<main class="principal" id="contenido" tabindex="-1"></main>' +
       '<nav class="nav-inf" aria-label="Accesos rápidos"><div class="inf-fondo" aria-hidden="true"><div class="inf-marca"><div class="joroba"></div></div></div><div class="inf-marca" aria-hidden="true"><div class="inf-disco"></div></div><button type="button" id="b-mas" aria-haspopup="dialog" aria-label="Más secciones">' + App.icono("more") + letras("Más") + "</button></nav>" +
-      '<dialog class="hoja" id="hoja" aria-labelledby="hoja-t"><div class="hoja-cab"><h2 id="hoja-t">Todas las secciones</h2><button class="btn btn-lig" type="button" id="hoja-x" aria-label="Cerrar menú">' + App.icono("x") + '</button></div><nav class="hoja-cuerpo" aria-label="Todas las secciones">' + hoja + '</nav><div class="hoja-pie"><ul>' + listaNav(["configuracion", "seguridad"]) + '</ul><button class="btn" type="button" id="hoja-salir">' + App.icono("logout") + ' Cerrar sesión</button><p class="sec peq" id="hoja-correo"></p></div></dialog>';
+      '<dialog class="hoja" id="hoja" aria-labelledby="hoja-t"><div class="hoja-cab"><h2 id="hoja-t">Secciones</h2><button class="btn btn-lig" type="button" id="hoja-x" aria-label="Cerrar menú">' + App.icono("x") + '</button></div><nav class="sis-cambio" aria-label="Cambiar de sistema" hidden></nav><nav class="hoja-cuerpo" aria-label="Secciones"></nav><div class="hoja-pie"><ul>' + listaNav(COMUNES) + '</ul><button class="btn" type="button" id="hoja-salir">' + App.icono("logout") + ' Cerrar sesión</button><p class="sec peq" id="hoja-correo"></p></div></dialog>';
     $("#u-correo").textContent = $("#hoja-correo").textContent = App.st.user.email || "";
-    $$(".lat-grupo > button").forEach(function (b) { b.addEventListener("click", function () {
-      var g = b.parentNode; delete g.dataset.auto; abrirGrupo(g, g.classList.contains("cerrado")); moverMarcas(false);
-      try { localStorage.setItem("sgsst_menu", JSON.stringify($$(".lat-grupo:not(.cerrado):not([data-auto])").map(function (x) { return x.dataset.grupo; }))); } catch (_) {}
-    }); });
     var hj = $("#hoja");
     $("#b-mas").addEventListener("click", function () { hj.showModal(); });
     $("#hoja-x").addEventListener("click", function () { hj.close(); });
@@ -329,11 +366,11 @@
 
   function pantalla(html) { $("#app").innerHTML = html; }
   function sinVinculo() {
-    pantalla('<main class="login-pag" id="contenido"><div class="login-caja panel"><div class="logo">Integral SGSST <small>by PascalIA</small></div><h1>Tu cuenta aún no está vinculada a una empresa</h1><p class="sec">Ingresaste como <strong>' + esc(App.st.user.email) + '</strong>, pero todavía no hay una empresa asociada a este correo. Pídele al líder del PESV de tu empresa que te agregue, o escríbenos a <a href="mailto:' + esc(CFG.CONTACTO) + '">' + esc(CFG.CONTACTO) + '</a> y lo resolvemos.</p><div class="acciones"><button class="btn" type="button" id="b-salir2">' + App.icono("logout") + " Cerrar sesión</button></div></div></main>");
+    pantalla('<main class="login-pag" id="contenido"><div class="login-caja panel"><div class="logo">Integral SGSST <small>by PascalIA</small></div><h1>Tu cuenta aún no está vinculada a una empresa</h1><p class="sec">Ingresaste como <strong>' + esc(App.st.user.email) + '</strong>, pero todavía no hay una empresa asociada a este correo. Pídele al líder de tu empresa que te agregue, o escríbenos a <a href="mailto:' + esc(CFG.CONTACTO) + '">' + esc(CFG.CONTACTO) + '</a> y lo resolvemos.</p><div class="acciones"><button class="btn" type="button" id="b-salir2">' + App.icono("logout") + " Cerrar sesión</button></div></div></main>");
     $("#b-salir2").addEventListener("click", async function () { await App.sb.auth.signOut(); location.reload(); });
   }
   function login(msg) {
-    pantalla('<main class="login-pag" id="contenido"><form class="login-caja panel" id="f-login" novalidate><div class="logo">Integral SGSST <small>by PascalIA</small></div><h1>Ingresa a tu cuenta</h1><p class="sec">Plan del PESV, flota e inspecciones de tu empresa en un solo lugar.</p>' +
+    pantalla('<main class="login-pag" id="contenido"><form class="login-caja panel" id="f-login" novalidate><div class="logo">Integral SGSST <small>by PascalIA</small></div><h1>Ingresa a tu cuenta</h1><p class="sec">Seguridad vial y riesgo psicosocial de tu empresa, cada uno con sus propias herramientas.</p>' +
       '<div id="l-msg" aria-live="polite">' + (msg ? App.alerta("info", msg) : "") + "</div>" +
       App.campo({ id: "correo", etq: "Correo", tipo: "email", req: true, attrs: 'autocomplete="username"' }) + App.campo({ id: "clave", etq: "Contraseña", tipo: "password", req: true, attrs: 'autocomplete="current-password"' }) +
       '<button class="btn btn-primario" type="submit">Ingresar</button><button class="linkbtn" type="button" id="b-olvide">¿Olvidaste tu contraseña?</button>' +
