@@ -37,6 +37,10 @@
       '<nav class="tabs" aria-label="Partes del paso"><a href="#/plan/' + n + '"' + (tab === "datos" ? ' aria-current="page"' : "") + '>Datos que pide</a><a href="#/plan/' + n + '/documento"' + (tab === "doc" ? ' aria-current="page"' : "") + ">Documento</a></nav>";
   }
 
+  App.panelNormas = function (n) {
+    return '<details class="panel normas"><summary>Normas que rigen este paso</summary><p class="sec">Van en el documento, en la sección Marco normativo. Revisadas el ' + App.fecha(App.NORMAS_REVISADO) + '.</p><ul class="lista">' + App.normasPaso(n).map(function (y) { return "<li><span>" + esc(y[1]) + '<span class="sub">' + esc(y[2] + ". " + y[3]) + "</span></span></li>"; }).join("") + "</ul></details>";
+  };
+
   // ---------- formulario ----------
   var SEG = 0;
   function control(f, v, at, x, dis, id) {
@@ -55,7 +59,7 @@
     return '<div class="campo' + (f.t === "textarea" ? " ancho" : "") + '"><label for="' + id + '">' + esc(f.e) + (f.r === false ? ' <span class="sec">(opcional)</span>' : "") + "</label>" + control(f, v, at, x, dis, id) + (f.a ? '<span class="ayuda" id="' + id + '-a">' + esc(f.a) + "</span>" : "") + (nota ? '<span class="ayuda tomado">' + esc(nota) + "</span>" : "") + '<span class="err-c"></span></div>';
   }
   function tabla(f, d, x, dis) {
-    var v = d[f.k], h = '<fieldset class="filas" id="p-' + f.k + '" tabindex="-1"><legend>' + esc(f.e) + (f.min > 1 ? ' <span class="sec">(mínimo ' + f.min + ")</span>" : "") + "</legend>" + (f.a ? '<span class="ayuda">' + esc(f.a) + "</span>" : "");
+    var v = d[f.k], h = '<fieldset class="filas" id="p-' + f.k + '" tabindex="-1"><legend>' + esc(f.e) + (f.min > 1 ? ' <span class="sec">(mínimo ' + f.min + ")</span>" : f.r === false ? ' <span class="sec">(opcional)</span>' : "") + "</legend>" + (f.a ? '<span class="ayuda">' + esc(f.a) + "</span>" : "");
     function fila(titulo, i, r, quitar) { return '<div class="fila-t" role="group" aria-label="' + esc(titulo) + '"><div class="fila-c"><strong>' + esc(titulo) + "</strong>" + (quitar ? '<button class="btn btn-lig btn-peq" type="button" data-quitar="' + f.k + '" data-i="' + i + '" aria-label="Quitar ' + esc(titulo) + '">' + App.icono("x") + "</button>" : "") + '</div><div class="fila-g">' + f.c.map(function (c) { return campo(c, r[c.k], 'data-k="' + f.k + '" data-i="' + esc(i) + '" data-c="' + c.k + '"', x, dis, "p-" + f.k + "-" + String(i).replace(/\W/g, "_") + "-" + c.k); }).join("") + "</div></div>"; }
     if (f.fijas) return h + f.fijas(x).map(function (r) { var n = f.nota ? f.nota(x, r) : ""; return fila(r + (n ? " · " + n : ""), r, (v || {})[r] || {}, false); }).join("") + "</fieldset>";
     if (!v || !v.length) v = d[f.k] = dis ? [] : [{}]; // siempre hay un renglón listo para llenar
@@ -71,7 +75,7 @@
     var fila = x.filas[n], d = JSON.parse(JSON.stringify(x.D[n] || {})), puso = escribe ? App.sugerirPaso(n, d, x) : [], sucio = false, propuso = false, guardando = null, dis = !escribe, ser = ++SEG;
     x.D[n] = d; var gente = App.personasPesv(x), r = p.fila || {}, doc = x.docs[n];
     el.innerHTML = cabPaso(p, "datos") + '<datalist id="lista-personas">' + Object.keys(gente).map(function (g) { return '<option value="' + esc(g) + '">' + esc(gente[g].cargo) + "</option>"; }).join("") + "</datalist>" +
-      '<div class="paso-pag"><form id="f-paso" novalidate>' + (def.mod ? '<section class="panel" id="mods"></section>' : "") + def.s.map(function (s, i) { return '<section class="panel" data-s="' + i + '"></section>'; }).join("") +
+      '<div class="paso-pag"><form id="f-paso" novalidate>' + App.panelNormas(n) + (def.mod ? '<section class="panel" id="mods"></section>' : "") + def.s.map(function (s, i) { return '<section class="panel" data-s="' + i + '"></section>'; }).join("") +
       '<section class="panel" aria-labelledby="t-seg"><h2 id="t-seg">Seguimiento del paso</h2><div class="form-rej">' + App.campo({ id: "s-estado", etq: "Estado", tipo: "select", opciones: App.ESTADOS_PASO.filter(function (s) { return s[0] !== "cumplido" || doc || r.estado === "cumplido"; }), valor: p.estado, sinVacio: true, dis: dis, ayuda: doc ? "" : "Podrás marcarlo como cumplido cuando emitas el documento." }) + App.campo({ id: "s-codigo", etq: "Código del documento", valor: App.codigoPaso(n, d, x.imagen), dis: dis, attrs: 'maxlength="40"' }) + App.campo({ id: "s-responsable", etq: "Responsable del paso", valor: r.responsable, dis: dis, attrs: 'list="lista-personas" autocomplete="off"' }) + App.campo({ id: "s-fecha", etq: "Fecha compromiso", tipo: "date", valor: r.fecha_compromiso, dis: dis }) + App.campo({ id: "s-notas", etq: "Notas internas (no salen en el documento)", tipo: "textarea", valor: r.notas, ancho: true, dis: dis }) + '<div class="ancho" id="s-just"' + (p.estado === "no_aplica" ? "" : " hidden") + ">" + App.campo({ id: "s-justifica", etq: "Por qué no aplica", tipo: "textarea", valor: r.justificacion_no_aplica, dis: dis }) + "</div></div></section>" + (escribe ? '<div><button class="btn btn-primario" type="submit">Guardar paso ' + n + "</button></div>" : "") + "</form>" +
       '<aside class="paso-lado" aria-label="Avance del paso"><div class="panel"><div id="lado"></div>' + (escribe ? '<div class="lado-b"><button class="btn btn-primario" type="submit" form="f-paso" id="b-guardar">Guardar</button><a class="btn" href="#/plan/' + n + '/documento">Ver documento</a></div><p class="sec peq" id="est-g" role="status"></p>' : '<a class="btn" href="#/plan/' + n + '/documento">Ver documento</a>') + "</div></aside></div>";
     var f = $("#f-paso", el);

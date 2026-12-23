@@ -36,7 +36,7 @@
       if (!App.visiblePaso(f, d, x)) return; var v = d[f.k], m;
       if (f.t === "tabla" && f.fijas) { f.fijas(x).forEach(function (r) { f.c.forEach(function (c) { tot++; var y = (v || {})[r] || {}; if (vacio(y[c.k])) l.push({ k: f.k, i: r, c: c.k, e: r + ": " + c.e.toLowerCase() }); else if ((m = mal(c, y[c.k]))) l.push({ k: f.k, i: r, c: c.k, e: r + ", " + c.e.toLowerCase() + ": " + m }); }); }); return; }
       if (f.t === "tabla") {
-        var hay = App.filasPaso(f, v).length, min = f.min || 1; tot++;
+        var hay = App.filasPaso(f, v).length, min = f.r === false ? 0 : f.min || 1; if (min) tot++;
         if (hay < min) l.push({ k: f.k, e: f.e + (min > 1 ? ": hay " + hay + " de mínimo " + min : "") });
         (v || []).forEach(function (r, i) { if (filaVacia(r, f.c)) return; f.c.forEach(function (c) { if (c.r === false) return; tot++; if (vacio(r[c.k])) l.push({ k: f.k, i: i, c: c.k, e: f.e + ", fila " + (i + 1) + ": " + c.e.toLowerCase() }); else if ((m = mal(c, r[c.k]))) l.push({ k: f.k, i: i, c: c.k, e: f.e + ", fila " + (i + 1) + ", " + c.e.toLowerCase() + ": " + m }); }); });
         return;
@@ -103,19 +103,22 @@
   App.huecosEn = function (b) { return (JSON.stringify(b).match(/\\u0001/g) || []).length; };
 
   App.codigoPaso = function (n, d, im) { return (d && d._codigo) || ((im.prefijo || "PESV") + "-" + String(n).padStart(2, "0")); };
+  // Si el contenido ya empieza con su propio título, sobra el que lo presenta.
+  function cuerpo(m, b) { return (b[0] && b[0][0] === "h" ? m.slice(0, -1) : m).concat(b); }
   // Lo que se pinta y, al emitir, lo que se guarda tal cual.
   App.armarDocumento = function (n, x) {
     var im = x.imagen, d = x.D[n] || {};
-    return { v: 1, paso: n, titulo: App.PASOS_DEF[n].doc, codigo: App.codigoPaso(n, d, im), bloques: App.bloquesPaso(n, d, x), imagen: im, empresa: { razon_social: x.e.razon_social, nit: x.e.nit } };
+    return { v: 1, paso: n, titulo: App.PASOS_DEF[n].doc, codigo: App.codigoPaso(n, d, im), bloques: cuerpo(App.marcoPaso(n, d, hueco), App.bloquesPaso(n, d, x)), imagen: im, empresa: { razon_social: x.e.razon_social, nit: x.e.nit } };
   };
   App.armarPlanCompleto = function (x) {
     var e = x.e, b = [["portada", "Plan Estratégico de Seguridad Vial", e.razon_social, "NIT " + e.nit, "Nivel " + App.nombreNivel(e.nivel_pesv)], ["h1", "Presentación"],
       ["p", "Este documento reúne el Plan Estratégico de Seguridad Vial de " + e.razon_social + ", elaborado con la metodología de la Resolución 40595 de 2022 del Ministerio de Transporte."], ["dl", [["Razón social", e.razon_social], ["NIT", e.nit], ["Dirección", [e.direccion, e.municipio].filter(Boolean).join(", ") || hueco("Dirección de la empresa")], ["Representante legal", e.representante_legal || hueco("Representante legal")], ["Vehículos", String(e.num_vehiculos)], ["Conductores", String(e.num_conductores)], ["Nivel", App.nombreNivel(e.nivel_pesv)]]],
       ["h1", "Contenido"], ["t", ["Paso", "Documento", "Aplica"], x.pasos.map(function (p) { return [p.numero + ". " + p.nombre, App.PASOS_DEF[p.numero].doc, p.estado === "no_aplica" ? "No" : "Sí"]; })]];
+    b.push.apply(b, App.marcoPlan(x.pasos.filter(function (p) { return p.estado !== "no_aplica"; }).map(function (p) { return p.numero; }), x.D, hueco));
     x.pasos.forEach(function (p) {
       b.push(["h1", "Paso " + p.numero + ". " + p.nombre]);
       if (p.estado === "no_aplica") b.push(["p", (p.fila && p.fila.justificacion_no_aplica) || "No aplica al nivel " + App.nombreNivel(e.nivel_pesv) + " (Res. 40595 de 2022, Tabla 19)."]);
-      else b.push(["s", App.PASOS_DEF[p.numero].doc]), b.push.apply(b, App.bloquesPaso(p.numero, x.D[p.numero] || {}, x));
+      else b.push(["s", App.PASOS_DEF[p.numero].doc]), b.push.apply(b, App.definicionPaso(p.numero)), b.push.apply(b, App.bloquesPaso(p.numero, x.D[p.numero] || {}, x));
     });
     return { v: 1, paso: 0, titulo: "Plan Estratégico de Seguridad Vial", codigo: (x.imagen.prefijo || "PESV") + "-00", bloques: b, imagen: x.imagen, empresa: { razon_social: e.razon_social, nit: e.nit } };
   };
