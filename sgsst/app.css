@@ -256,6 +256,14 @@ dialog::backdrop { background: rgba(31,31,31,.4); }
 .mapa button { font: inherit; border: 1px solid transparent; border-radius: var(--r-c); min-height: 4.25rem; padding: .4rem; cursor: pointer; display: grid; place-content: center; gap: .1rem; text-align: center; transition: border-color var(--dur); }
 .mapa button:hover { border-color: var(--texto); } .mapa button[aria-pressed="true"] { border-color: var(--texto); box-shadow: inset 0 0 0 1px var(--texto); }
 .mapa button b { font-size: var(--t4); font-variant-numeric: tabular-nums; line-height: 1; } .mapa button span { font-size: var(--t0); font-weight: 600; }
+/* En el celular el nombre de cada fila va encima de sus tres celdas: así los textos no se montan. */
+@media (max-width: 599px) {
+  .mapa { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mapa > span:first-child { display: none; }
+  .mapa .eje { padding: 0; }
+  .mapa button + .eje, .mapa .eje:nth-child(5) { grid-column: 1 / -1; justify-content: flex-start; text-align: left; padding-top: .5rem; }
+  .mapa button { padding: .4rem .15rem; }
+}
 
 /* Asistente de nivel */
 .nivel-res { border: 1px solid var(--linea); border-radius: var(--r-p); padding: 1rem 1.1rem; background: #FFFBEF; }
