@@ -42,17 +42,21 @@
   };
 
   // ---------- formulario ----------
-  var SEG = 0;
+  var SEG = 0, OTRA = "__otra";
+  // Las opciones de la lista más las que escribió la empresa.
+  function conPropias(f, v, x) { var l = App.opcionesPaso(f, x); return l.concat((v || []).filter(function (y) { return !l.some(function (o) { return o[0] === y; }); }).map(function (y) { return [y, y]; })); }
+  function cajaOtra(f, id, oculta) { return '<div class="otra"' + (oculta ? " hidden" : "") + '><input type="text" maxlength="200" autocomplete="off" id="' + id + '-otra" data-otra="' + id + '" placeholder="' + (oculta ? "Escribe la respuesta" : "Escribe otra opción") + '" aria-label="' + esc((oculta ? "Otra respuesta: " : "Agregar otra opción: ") + f.e) + '"><button class="btn btn-peq" type="button" data-agrega="' + id + '">' + App.icono("plus") + (oculta ? " Usar" : " Agregar") + "</button></div>"; }
+  function casilla(tipo, id, at, o, on) { return '<label class="check"><input type="' + tipo + '" name="' + id + '" value="' + esc(o[0]) + '" ' + at + (on ? " checked" : "") + "> <span>" + esc(o[1]) + "</span></label>"; }
   function control(f, v, at, x, dis, id) {
     var a = at + ' id="' + id + '"' + (dis ? " disabled" : "") + (f.a ? ' aria-describedby="' + id + '-a"' : "");
-    if (f.t === "select") return "<select " + a + '><option value="">Selecciona…</option>' + App.opcionesPaso(f, x).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === v ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select>";
+    if (f.t === "select") return "<select " + a + '><option value="">Selecciona…</option>' + conPropias(f, v ? [v] : [], x).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === v ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + (f.cerrada ? "" : '<option value="' + OTRA + '">Otra respuesta…</option>') + "</select>" + (f.cerrada || dis ? "" : cajaOtra(f, id, true));
     if (f.t === "textarea") return '<textarea rows="3" ' + a + ">" + esc(v == null ? "" : v) + "</textarea>";
     var ti = f.t === "persona" || f.t === "text" ? "text" : f.t;
     return '<input type="' + ti + '" ' + a + (f.t === "persona" ? ' list="lista-personas" autocomplete="off"' : "") + (f.t === "number" ? ' step="any" inputmode="decimal"' + (f.min != null ? ' min="' + f.min + '"' : "") + (f.max != null ? ' max="' + f.max + '"' : "") : "") + ' value="' + esc(v == null ? "" : v) + '">';
   }
   function grupo(f, v, at, x, dis, id) { // sí/no y selección múltiple
     var multi = f.t === "multi";
-    return '<fieldset class="opc' + (multi ? "" : " opc-sn") + '" id="' + id + '" tabindex="-1"' + (dis ? " disabled" : "") + "><legend>" + esc(f.e) + (f.r === false ? ' <span class="sec">(opcional)</span>' : "") + "</legend>" + (f.a ? '<span class="ayuda">' + esc(f.a) + "</span>" : "") + '<div class="opc-l">' + App.opcionesPaso(f, x).map(function (o) { var on = multi ? (v || []).indexOf(o[0]) >= 0 : v === o[0]; return '<label class="check"><input type="' + (multi ? "checkbox" : "radio") + '" name="' + id + '" value="' + esc(o[0]) + '" ' + at + (on ? " checked" : "") + "> <span>" + esc(o[1]) + "</span></label>"; }).join("") + '</div><span class="err-c"></span></fieldset>';
+    return '<fieldset class="opc' + (multi ? "" : " opc-sn") + '" id="' + id + '" tabindex="-1"' + (dis ? " disabled" : "") + "><legend>" + esc(f.e) + (f.r === false ? ' <span class="sec">(opcional)</span>' : "") + "</legend>" + (f.a ? '<span class="ayuda">' + esc(f.a) + "</span>" : "") + '<div class="opc-l">' + (multi ? conPropias(f, v, x) : App.opcionesPaso(f, x)).map(function (o) { return casilla(multi ? "checkbox" : "radio", id, at, o, multi ? (v || []).indexOf(o[0]) >= 0 : v === o[0]); }).join("") + "</div>" + (multi && !f.cerrada && !dis ? cajaOtra(f, id) : "") + '<span class="err-c"></span></fieldset>';
   }
   function campo(f, v, at, x, dis, id, nota) {
     if (f.t === "sino" || f.t === "multi") return grupo(f, v, at, x, dis, id);
@@ -97,10 +101,22 @@
       s.textContent = m ? m.charAt(0).toUpperCase() + m.slice(1) + "." : ""; t.setAttribute("aria-invalid", m ? "true" : "false");
     }
     function poner(k, i, c, v) { if (c) { var cont = d[k] || (d[k] = isNaN(i) ? {} : []); (cont[i] || (cont[i] = {}))[c] = v; } else d[k] = v; }
+    // Agrega lo escrito como una opción más, ya elegida. Si coincide con una de la lista, elige esa.
+    function agregar(o) {
+      var id = o.dataset.otra, txt = o.value.replace(/\s+/g, " ").trim(), igual = function (y) { return y.value.toLowerCase() === txt.toLowerCase(); }, c = $("#" + CSS.escape(id), el), t; o.value = ""; if (!txt || !c) return false;
+      if (c.tagName === "SELECT") { t = $$("option", c).filter(igual)[0]; if (!t) { t = new Option(txt, txt); c.insertBefore(t, c.lastElementChild); } c.value = t.value; t = c; }
+      else {
+        t = $$('.opc-l input', c).filter(igual)[0];
+        if (!t) { $(".opc-l", c).insertAdjacentHTML("beforeend", casilla("checkbox", id, 'data-k="' + esc(id.slice(2)) + '"', [txt, txt], true)); t = $(".opc-l", c).lastElementChild.firstElementChild; }
+        t.checked = true;
+      }
+      t.dispatchEvent(new Event("change", { bubbles: true })); return true;
+    }
     function cambio(ev) {
-      var t = ev.target; if (/^c-s-/.test(t.id || "")) { sucio = true; aviso(); if (t.id === "c-s-estado") $("#s-just", el).hidden = t.value !== "no_aplica"; return; }
+      var t = ev.target; if (t.dataset.otra) { if (ev.type === "change") agregar(t); return; } if (/^c-s-/.test(t.id || "")) { sucio = true; aviso(); if (t.id === "c-s-estado") $("#s-just", el).hidden = t.value !== "no_aplica"; return; }
       if (!t.dataset.k) return; var k = t.dataset.k, i = t.dataset.i, c = t.dataset.c, v;
-      if (t.type === "checkbox") v = $$('input[name="' + t.name + '"]:checked', el).map(function (y) { return y.value; }); else if (t.type === "number") v = t.value === "" ? null : Number(t.value); else v = t.value === "" ? null : t.value;
+      if (t.type === "checkbox") v = $$('input[name="' + t.name + '"]:checked', el).map(function (y) { return y.value; }); else if (t.type === "number") v = t.value === "" ? null : Number(t.value); else v = t.value === "" || t.value === OTRA ? null : t.value;
+      if (t.tagName === "SELECT") { var ot = $("#" + CSS.escape(t.id + "-otra"), el); if (ot) { ot.parentNode.hidden = t.value !== OTRA; if (ev.type === "change" && t.value === OTRA) ot.focus(); } }
       poner(k, i, c, v); sucio = true; aviso(); if (ev.type === "change" || $(".err-c", t.closest(".opc, .campo") || t) && t.getAttribute("aria-invalid") === "true") marcar(t);
       if (ev.type === "change") {
         var cd = App.camposPaso(n).filter(function (y) { return y.k === k; })[0]; if (c) cd = cd.c.filter(function (y) { return y.k === c; })[0];
@@ -132,7 +148,11 @@
     if (puso.length) { propuso = true; aviso("Propusimos algunos datos que ya tenías. Revisa y guarda."); }
     f.addEventListener("input", cambio); f.addEventListener("change", cambio);
     f.addEventListener("submit", async function (ev) { ev.preventDefault(); if (propuso) { sucio = true; propuso = false; } if (!sucio) return App.toast("No hay cambios por guardar."); if (await guardar()) App.toast("Paso " + n + " guardado."); });
+    // El campo conserva el foco al tocar «Agregar»: si no, la opción nueva movería el botón antes del clic.
+    f.addEventListener("mousedown", function (ev) { if (ev.target.closest("[data-agrega]")) ev.preventDefault(); });
+    f.addEventListener("keydown", function (ev) { var o = ev.target; if (ev.key !== "Enter" || !o.dataset.otra) return; ev.preventDefault(); var c = $("#" + CSS.escape(o.dataset.otra), el); if (agregar(o)) (c.tagName === "SELECT" ? c : o).focus(); });
     f.addEventListener("click", function (ev) {
+      var g = ev.target.closest("[data-agrega]"); if (g) { var o = $("#" + CSS.escape(g.dataset.agrega + "-otra"), el); agregar(o); if (!o.parentNode.hidden) o.focus(); return; }
       var m = ev.target.closest("[data-mas]"), q = ev.target.closest("[data-quitar]"); if (!m && !q) return;
       var k = (m || q).dataset.mas || (m || q).dataset.quitar, s = (m || q).closest("[data-s]").dataset.s, i;
       if (m) { d[k].push({}); i = d[k].length - 1; } else { d[k].splice(Number(q.dataset.i), 1); i = Math.max(0, Number(q.dataset.i) - 1); }
