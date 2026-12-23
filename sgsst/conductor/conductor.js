@@ -8,7 +8,7 @@
   function hora() { return new Date().toISOString(); }
   function uuid() { if (crypto.randomUUID) return crypto.randomUUID(); var b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; var h = Array.prototype.map.call(b, function (x) { return x.toString(16).padStart(2, "0"); }).join(""); return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20); }
   function esRed(e) { return /failed to fetch|network|load failed|fetch/i.test(String((e && e.message) || e || "")); }
-  var raiz = $("#cd-app"), sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
+  var DP = window.SgsstDosPasos, raiz = $("#cd-app"), sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
   var S = { user: null, empresa: null, colab: null, vehiculos: [], plantillas: [], paso: "veh", veh: null, km: "", resp: {}, grupo: 0, alc: "", obs: "", firma: null, pendientes: 0, errores: [], resultado: null, sync: false };
   var TIPOS_V = { automovil: "Automóvil", camioneta: "Camioneta", campero: "Campero", motocicleta: "Motocicleta", bus: "Bus", buseta: "Buseta", microbus: "Microbús", camion: "Camión", ambulancia: "Ambulancia", bicicleta: "Bicicleta", otro: "Otro" };
   var PASOS = ["veh", "km", "lista", "alc", "obs", "firma"], ETQ = { veh: "Vehículo", km: "Kilometraje", lista: "Lista de chequeo", alc: "Alcoholemia", obs: "Observaciones", firma: "Firma" };
@@ -27,6 +27,8 @@
     if (S.sync || !S.user) return; S.sync = true; var enviados = 0;
     try {
       var t = await cola.todos();
+      // Si falta el código de dos pasos la base rechazaría los envíos: se dejan en la cola y se pide el código sin interrumpir una inspección.
+      if (t.length && await DP.falta(sb)) { S.sync = false; if (S.paso === "veh" && navigator.onLine !== false) pantallaCodigo(); return; }
       for (var i = 0; i < t.length; i++) {
         var x = Object.assign({}, t[i]); delete x._error;
         var r = await sb.from("sgsst_inspecciones").insert(x);
@@ -71,6 +73,20 @@
       if (r.error) { m.innerHTML = aviso(/invalid login/i.test(r.error.message) ? "Correo o contraseña incorrectos." : esRed(r.error) ? "Sin conexión. Conéctate para ingresar." : r.error.message, "crit"); b.disabled = false; b.textContent = "Ingresar"; }
     });
     $("#b-ol").addEventListener("click", async function () { var c = $("#l-c").value.trim(); if (!c) { $("#l-c").focus(); m.innerHTML = aviso("Escribe tu correo y vuelve a pulsar «¿Olvidaste tu contraseña?».", "info"); return; } var r = await sb.auth.resetPasswordForEmail(c, { redirectTo: new URL("../", location.href).href.split("#")[0] }); m.innerHTML = r.error ? aviso(r.error.message, "crit") : aviso("Si el correo está registrado, te enviamos un enlace para crear una contraseña nueva.", "ok"); });
+  }
+  // Segundo paso del ingreso para cuentas con verificación en dos pasos.
+  function pantallaCodigo() {
+    if ($("#f-cod")) return;
+    raiz.innerHTML = '<main id="cd-main" class="cd-main" tabindex="-1"><div class="logo" style="font-size:1.25rem">Integral SGSST <small>Conductor</small></div><h1>Verifica que eres tú</h1><form id="f-cod" novalidate style="display:grid;gap:1rem"><div id="l-msg" aria-live="polite"></div><div class="campo"><label for="l-cod">Código de verificación</label><input id="l-cod" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required aria-describedby="l-cod-ay"><span class="ayuda" id="l-cod-ay">Escribe los 6 dígitos que muestra tu app autenticadora.</span></div><button class="btn btn-primario btn-grande" type="submit">Verificar</button><button class="linkbtn" type="button" id="b-otra" style="min-height:3rem">Usar otra cuenta</button></form></main>';
+    var m = $("#l-msg"), c = $("#l-cod"), b = $('#f-cod [type="submit"]'); c.focus();
+    $("#b-otra").onclick = async function () { await sb.auth.signOut({ scope: "local" }); location.reload(); };
+    $("#f-cod").addEventListener("submit", async function (ev) {
+      ev.preventDefault(); var cod = c.value.replace(/\D/g, "");
+      if (cod.length !== 6) { m.innerHTML = aviso("Escribe los 6 dígitos de tu app autenticadora.", "crit"); c.focus(); return; }
+      b.disabled = true; b.textContent = "Verificando…";
+      try { await DP.verificar(sb, cod); return entrar(S.user, true); }
+      catch (e) { m.innerHTML = aviso(DP.esCodigoMalo(e) ? DP.CODIGO_MALO : esRed(e) ? "Sin conexión. Conéctate para verificar el código." : e.message, "crit"); if (DP.esCodigoMalo(e)) c.value = ""; b.disabled = false; b.textContent = "Verificar"; c.focus(); }
+    });
   }
   function sinEmpresa() { marco('<h1>Tu cuenta aún no está vinculada a una empresa</h1><p>Pídele al líder del PESV que te agregue, o escribe a <a href="mailto:' + esc(CFG.CONTACTO) + '">' + esc(CFG.CONTACTO) + "</a>.</p>"); }
   function progreso() { var i = PASOS.indexOf(S.paso); return '<div class="cd-prog"><span>Paso ' + (i + 1) + " de " + PASOS.length + ": " + ETQ[S.paso] + '</span><div class="barra" role="progressbar" aria-valuemin="1" aria-valuemax="' + PASOS.length + '" aria-valuenow="' + (i + 1) + '" aria-label="Progreso de la inspección"><span style="width:' + Math.round((i + 1) * 100 / PASOS.length) + '%"></span></div></div>'; }
@@ -154,12 +170,15 @@
       h = '<div class="cd-resultado no-apto" role="alert"><h1>Vehículo NO apto</h1><p>No inicies el recorrido. ' + (r.enviada ? "Se notificó al líder del PESV." : "Se notificará al líder del PESV apenas se envíe la inspección.") + '</p><ul style="margin:.25rem 0 0;padding-left:1.2rem">' + causas.map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul></div>";
     } else h = '<div class="cd-resultado apto" role="status"><h1>Vehículo apto</h1><p>' + (r.fallas.length ? "Tiene " + r.fallas.length + " falla" + (r.fallas.length > 1 ? "s" : "") + " no crítica" + (r.fallas.length > 1 ? "s" : "") + ": avisa para repararlas pronto." : "No hay fallas. Buen recorrido.") + "</p></div>";
     marco(h + estado, '<button class="btn btn-primario" type="button" id="otra">Inspeccionar otro vehículo</button>');
-    $("#otra").onclick = function () { S.veh = null; S.resp = {}; S.alc = ""; S.obs = ""; S.firma = null; S.resultado = null; ir("veh"); };
+    $("#otra").onclick = function () { S.veh = null; S.resp = {}; S.alc = ""; S.obs = ""; S.firma = null; S.resultado = null; ir("veh"); sincronizar(); };
   }
 
   // ---------- arranque ----------
-  async function entrar(user) {
-    S.user = user; marco(App_sk()); await contar();
+  async function entrar(user, verificada) {
+    S.user = user;
+    // Sin internet se sigue con lo guardado en el teléfono; el código se pide al volver la conexión.
+    if (!verificada && navigator.onLine !== false && await DP.falta(sb).catch(function () { return false; })) return pantallaCodigo();
+    marco(App_sk()); await contar();
     var ok = false;
     try { ok = await cargarDatos(); S.sinConexion = false; }
     catch (e) { if (esRed(e) && desdeCache(user.id)) ok = true; else { marco(aviso("No pudimos cargar tus datos: " + e.message, "crit") + '<button class="btn" id="r">Reintentar</button>'); $("#r").onclick = function () { entrar(user); }; return; } }
