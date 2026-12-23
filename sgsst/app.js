@@ -182,7 +182,7 @@
   // comparten la empresa, las personas con acceso y la seguridad de la cuenta.
   var ITEMS = [
     ["pesv", "Tablero", "home"], ["inspecciones", "Inspecciones", "inspect"], ["vehiculos", "Vehículos", "car"], ["conductores", "Conductores", "id"], ["mantenimiento", "Mantenimiento", "wrench"], ["kilometraje", "Kilometraje mensual", "gauge"],
-    ["plan", "Plan PESV · 24 pasos", "plan"], ["diagnostico", "Diagnóstico", "diag"], ["riesgos", "Riesgos viales", "risk"], ["plan-anual", "Plan anual", "calendar"], ["capacitacion", "Capacitación", "book"],
+    ["plan", "Plan PESV · 24 pasos", "plan"], ["imagen", "Imagen corporativa", "building"], ["diagnostico", "Diagnóstico", "diag"], ["riesgos", "Riesgos viales", "risk"], ["plan-anual", "Plan anual", "calendar"], ["capacitacion", "Capacitación", "book"],
     ["siniestros", "Siniestros", "alert"], ["indicadores", "Indicadores", "chart"], ["informes", "Informes del PESV", "file"], ["configuracion", "Nivel y constante K", "settings"],
     ["psico", "Tablero", "home"], ["psicosocial", "Aplicaciones", "inspect"], ["psico-personas", "Trabajadores", "id"], ["psico-asistidas", "Sesiones asistidas", "book"],
     ["psico-resultados", "Resultados por grupos", "chart"], ["psico-individuales", "Informes individuales", "diag"], ["psico-informes", "Informes de grupo", "file"],
@@ -195,7 +195,7 @@
   var SISTEMAS = App.SISTEMAS = {
     pesv: { nombre: "Seguridad vial", largo: "Plan Estratégico de Seguridad Vial", icono: "car", config: "configuracion", grupos: [
       ["operar", "Operación diaria", ["inspecciones", "vehiculos", "conductores", "mantenimiento", "kilometraje"]],
-      ["planear", "Planear", ["plan", "diagnostico", "riesgos", "plan-anual", "capacitacion"]],
+      ["planear", "Planear", ["plan", "imagen", "diagnostico", "riesgos", "plan-anual", "capacitacion"]],
       ["medir", "Medir y reportar", ["siniestros", "indicadores", "informes"]]],
       inf: { base: ["pesv", "plan", "inspecciones", "vehiculos"], gerente: ["pesv", "plan", "indicadores", "informes"], auditor: ["pesv", "plan", "indicadores", "informes"], especialista_sst: ["pesv", "plan", "indicadores", "informes"] } },
     psico: { nombre: "Riesgo psicosocial", largo: "Valoración del riesgo psicosocial", icono: "users", config: "psico-config", grupos: [
