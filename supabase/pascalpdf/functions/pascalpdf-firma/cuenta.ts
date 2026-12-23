@@ -87,7 +87,7 @@ export type DepsCuenta = {
   };
 };
 
-// Precios en pesos colombianos (PascalIA no es responsable de IVA)
+// Precios en pesos colombianos: valor total que paga el usuario
 export const PRODUCTOS: Record<string, { nombre: string; precio: number }> = {
   pro_mes: { nombre: "Pascal Sign Pro · 1 mes", precio: 9900 },
   pro_anual: { nombre: "Pascal Sign Pro · 1 año", precio: 99000 },

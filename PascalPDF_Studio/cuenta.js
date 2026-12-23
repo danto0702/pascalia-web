@@ -288,7 +288,7 @@
             <div class="pc-total"><span data-detalle>Total</span><b data-total></b></div>
             <div class="pc-fila"><button class="pc-btn" data-pagar>Pagar con Wompi</button></div>
             <div data-msg></div>
-            <p class="pc-muted" style="font-size:12px;margin-top:12px">Precios en pesos colombianos; PascalIA no es responsable de IVA. El plan no se renueva solo: te avisamos antes de que venza. Puedes pagar con tarjeta, PSE, Nequi o Bancolombia. Al pagar aceptas los <a href="/PascalPDF_Studio/terminos/#precios-planes-y-pagos" target="_blank" rel="noopener">términos</a>.</p>`);
+            <p class="pc-muted" style="font-size:12px;margin-top:12px">Precios en pesos colombianos; son el valor total que pagas. El plan no se renueva solo: te avisamos antes de que venza. Puedes pagar con tarjeta, PSE, Nequi o Bancolombia. Al pagar aceptas los <a href="/PascalPDF_Studio/terminos/#precios-planes-y-pagos" target="_blank" rel="noopener">términos</a>.</p>`);
         const q = (s) => h.querySelector(s);
         let elegido = lista[0] && lista[0][0];
         let tiempo = null;
