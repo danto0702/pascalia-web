@@ -5,7 +5,7 @@
     titulo: "Plan PESV",
     async render(el) {
       var e = App.st.empresa, escribe = App.puedeEscribir(), items = await App.cargarPasos(), filtro = "todos";
-      if (!e.nivel_pesv) { el.innerHTML = '<div class="cab"><h1>Plan PESV · 24 pasos</h1></div><div class="panel">' + App.vacio("Tu empresa aún no tiene nivel definido", "El nivel depende de la misionalidad, los vehículos y los conductores. Complétalos en Configuración y el plan se arma solo.", '<a class="btn btn-primario" href="#/configuracion">Ir a Configuración</a>') + "</div>"; return; }
+      if (!e.nivel_pesv) { el.innerHTML = '<div class="cab"><h1>Plan PESV · 24 pasos</h1></div><div class="panel">' + App.vacio("Tu empresa aún no tiene nivel definido", "El nivel depende de la misionalidad, los vehículos y los conductores. Complétalos en Nivel y constante K y el plan se arma solo.", '<a class="btn btn-primario" href="#/configuracion">Definir el nivel</a>') + "</div>"; return; }
       if (!items.length) { el.innerHTML = '<div class="cab"><h1>Plan PESV · 24 pasos</h1></div><div class="panel">' + App.vacio("El catálogo de pasos está vacío", "No encontramos los 24 pasos en la base de datos. Avisa a PascalIA para cargarlos.") + "</div>"; return; }
       var aplic = items.filter(function (i) { return i.aplica; });
       function pintar() {

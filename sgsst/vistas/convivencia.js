@@ -5,7 +5,6 @@
   var App = window.App, esc = App.esc;
   var ESTADOS = [["recibida", "Recibida"], ["en_tramite", "En trámite"], ["citacion", "Citación a las partes"], ["conciliacion", "Conciliación"], ["seguimiento", "Seguimiento"], ["cerrada", "Cerrada"], ["remitida", "Remitida a otra instancia"]];
   var CHIP = { recibida: "c-info", en_tramite: "c-info", citacion: "c-prox", conciliacion: "c-prox", seguimiento: "c-prox", cerrada: "c-ok", remitida: "c-neutro" };
-  var SUB = [["convivencia", "Casos"], ["convivencia-actas", "Actas"], ["convivencia-comite", "Comité y miembros"]];
 
   App.verificarConvivencia = async function () {
     var emp = App.empresaId(); if (!emp) return;
@@ -13,7 +12,6 @@
     catch (_) { App.st.convivencia = false; }
     if (App.ajustarNav) App.ajustarNav();
   };
-  function subnav(actual) { return '<nav class="tabs" aria-label="Convivencia laboral">' + SUB.map(function (s) { return '<a href="#/' + s[0] + '"' + (s[0] === actual ? ' aria-current="page"' : "") + ">" + s[1] + "</a>"; }).join("") + "</nav>"; }
   async function conAcceso(el, fn) {
     if (App.st.convivencia === false) { await App.verificarConvivencia(); }
     if (!App.st.convivencia) { el.innerHTML = '<div class="panel">' + App.vacio("Sección reservada al Comité de Convivencia Laboral", "Los casos de acoso laboral son confidenciales: solo los ven los miembros del comité y el administrador de PascalIA. Si eres miembro y no puedes entrar, pide que te registren en Comité y miembros.") + "</div>"; return; }
@@ -26,11 +24,11 @@
   App.registrar("convivencia", { titulo: "Convivencia laboral", async render(el) {
     await conAcceso(el, async function () {
       var cs = await comites(), hoy = new Date().toISOString().slice(0, 10), vigente = cs.filter(function (c) { return c.fecha_inicio <= hoy && (!c.fecha_fin || c.fecha_fin >= hoy); })[0];
-      el.innerHTML = '<div id="c-sub"></div><div id="c-crud"></div>';
+      el.innerHTML = '<div id="c-crud"></div>';
       await App.crud(App.$("#c-crud", el), {
         tabla: "sgsst_convivencia_casos", titulo: "Casos de convivencia laboral", singular: "caso", botonNuevo: "Registrar queja", escribe: true, orden: ["fecha_radicacion", false],
         descripcion: "Quejas de presunto acoso laboral, su trámite y seguimiento.", buscar: ["numero", "quejoso_nombre", "denunciado_nombre", "descripcion"], etqFila: function (r) { return r.numero || "caso"; },
-        antes: function () { return subnav("convivencia") + AVISO; },
+        antes: function () { return AVISO; },
         vacio: { titulo: "Aún no hay casos", texto: "Cuando llegue una queja, regístrala aquí. El número se asigna solo." },
         columnas: [
           { t: "Número", f: function (r) { return "<strong>" + esc(r.numero || "—") + "</strong>"; } }, { t: "Radicación", f: function (r) { return App.fecha(r.fecha_radicacion); } },
@@ -61,7 +59,7 @@
       await App.crud(App.$("#c-crud", el), {
         tabla: "sgsst_convivencia_actas", titulo: "Actas del comité de convivencia", singular: "acta", botonNuevo: "Registrar acta", escribe: true, orden: ["fecha", false], buscar: ["contenido", "asistentes"],
         descripcion: "Reuniones ordinarias, extraordinarias y de caso. Una acta firmada ya no se puede modificar.", etqFila: function (r) { return "acta " + r.fecha; },
-        antes: function () { return subnav("convivencia-actas") + AVISO; },
+        antes: function () { return AVISO; },
         vacio: { titulo: "Aún no hay actas", texto: "El comité se reúne al menos cada tres meses. Registra aquí cada reunión." },
         columnas: [
           { t: "Fecha", f: function (r) { return App.fecha(r.fecha); } }, { t: "Tipo", f: function (r) { return esc({ ordinaria: "Ordinaria", extraordinaria: "Extraordinaria", caso: "De caso" }[r.tipo] || r.tipo); } },
@@ -88,7 +86,6 @@
       await App.crud(App.$("#c-uno", el), {
         tabla: "sgsst_convivencia_comite", titulo: "Comité y miembros", singular: "periodo del comité", botonNuevo: "Nuevo periodo", escribe: true, orden: ["fecha_inicio", false], etqFila: function (r) { return r.nombre; },
         descripcion: "El comité se conforma por periodos de dos años, con igual número de representantes del empleador y de los trabajadores.",
-        antes: function () { return subnav("convivencia-comite"); },
         vacio: { titulo: "Aún no hay un comité conformado", texto: "Crea el periodo vigente y luego agrega a sus miembros." },
         columnas: [{ t: "Comité", f: function (r) { return "<strong>" + esc(r.nombre) + "</strong>"; } }, { t: "Desde", f: function (r) { return App.fecha(r.fecha_inicio); } }, { t: "Hasta", f: function (r) { return r.fecha_fin ? App.fecha(r.fecha_fin) : "Sin fecha"; } },
           { t: "Vigente", f: function (r) { return r.fecha_inicio <= hoy && (!r.fecha_fin || r.fecha_fin >= hoy) ? App.chip("c-ok", "Vigente", "check") : App.chip("c-neutro", "Terminado"); } }],

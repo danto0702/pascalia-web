@@ -1,14 +1,19 @@
 (function () {
   "use strict";
   var App = window.App, esc = App.esc;
+  var todos = false; // el mismo directorio de personas sirve a los dos sistemas; aquí se ven los conductores
+  function solo(r) { return todos || r.es_conductor; }
   App.registrar("conductores", {
     titulo: "Conductores",
     async render(el) {
-      await App.crud(el, {
-        tabla: "sgsst_colaboradores", titulo: "Conductores y colaboradores", singular: "colaborador", botonNuevo: "Agregar colaborador", orden: ["nombre"], borrar: false,
-        descripcion: "Personas de la empresa, con la categoría y el vencimiento de la licencia de quienes conducen.",
+      todos = false;
+      var api = await App.crud(el, {
+        tabla: "sgsst_colaboradores", titulo: "Conductores", singular: "conductor", botonNuevo: "Agregar conductor", orden: ["nombre"], borrar: false,
+        descripcion: "Quienes conducen para la empresa, con la categoría y el vencimiento de su licencia.",
+        herramientas: function () { return '<label class="check"><input type="checkbox" id="ver-todos"' + (todos ? " checked" : "") + "> Mostrar también a quienes no conducen</label>"; },
+        despues: function (e, rows, ctx, a) { var c = App.$("#ver-todos", e); if (c) c.addEventListener("change", function () { todos = c.checked; a.setFiltro(solo); App.$("#ver-todos", e).focus(); }); },
         buscar: ["nombre", "documento", "cargo"], etqFila: function (r) { return r.nombre; },
-        vacio: { titulo: "Aún no hay colaboradores", texto: "Registra a tus conductores con su licencia para que el sistema te avise antes de que venza." },
+        vacio: { titulo: "Aún no hay conductores", texto: "Registra a tus conductores con su licencia para que el sistema te avise antes de que venza." },
         columnas: [
           { t: "Nombre", f: function (r) { return "<strong>" + esc(r.nombre) + "</strong>"; } }, { t: "Documento", f: function (r) { return esc(r.documento || "—"); } }, { t: "Cargo", f: function (r) { return esc(r.cargo || "—"); } },
           { t: "Conductor", f: function (r) { return r.es_conductor ? "Sí" : "No"; } }, { t: "Licencia", f: function (r) { return esc(r.licencia_categoria || "—"); } },
@@ -21,6 +26,7 @@
           { k: "activo", etq: "Activo", tipo: "checkbox", defecto: true }
         ]
       });
+      if (api) api.setFiltro(solo);
     }
   });
 })();

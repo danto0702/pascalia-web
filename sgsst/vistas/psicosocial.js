@@ -20,6 +20,7 @@
     return /secretari|camiller|celador|porter|cociner|lavander|jardiner|cajer|auxiliar|operari|conductor|vigilan|aseo|servicios generales|ayudante|recepcion|almacen|digitad|obrer|mensajer|aprendiz/i.test(cargo || "") ? "B" : "A";
   }
   var NOTAS_PENDIENTES = null;
+  App.psicoUtil = { rpc: rpc, chip: chip, pct: pct, esPsi: esPsi, gestiona: puedeGestionar, EST_APL: EST_APL, EST_INF: EST_INF, CUEST: CUEST, sugerirForma: sugerirForma };
 
   // ---------------------------------------------------------------- lista de aplicaciones
   async function lista(el) {
@@ -27,7 +28,7 @@
     var r = await Promise.all([App.q(sb.from("sgsst_psico_aplicaciones").select("*").eq("empresa_id", e.id).order("creado_en", { ascending: false })), rpc("sgsst_psico_catalogo_estado"), App.q(sb.from("sgsst_miembros").select("user_id,nombre,rol").eq("empresa_id", e.id).eq("rol", "psicologo").eq("activo", true))]);
     var apps = r[0] || [], cat = r[1] || [], psis = r[2] || [], gest = puedeGestionar();
     var faltan = cat.filter(function (c) { return !c.completo; });
-    var h = '<div class="cab"><div><h1>Psicosocial</h1><p>Aplicación de la Batería de riesgo psicosocial (Res. 2646 de 2008): cuestionarios intralaboral, extralaboral y de estrés, con ficha de datos. Tú ves el avance y los resultados por grupos; las respuestas individuales son solo del psicólogo.</p></div>' +
+    var h = '<div class="cab"><div><h1>Aplicaciones</h1><p>Aplicación de la Batería de riesgo psicosocial (Res. 2646 de 2008): cuestionarios intralaboral, extralaboral y de estrés, con ficha de datos. Tú ves el avance y los resultados por grupos; las respuestas individuales son solo del psicólogo.</p></div>' +
       '<div class="acciones">' + (gest ? '<button class="btn btn-primario" type="button" id="b-nueva">' + App.icono("plus") + " Nueva aplicación</button>" : "") + "</div></div>";
     if (faltan.length) h += App.alerta("prox", "Hay cuestionarios sin todos sus ítems cargados", "Mientras falten ítems, los trabajadores verán un aviso y no podrán responder: " + faltan.map(function (c) { return CUEST[c.cuestionario] + " forma " + c.forma + " (" + c.cargados + " de " + (c.esperados == null ? "?" : c.esperados) + ")"; }).join("; ") + ".");
     if (!psis.length) h += App.alerta("info", "La empresa aún no tiene un psicólogo vinculado", "Para iniciar una aplicación se necesita un miembro con rol psicólogo. Pídele a PascalIA que lo vincule.");
@@ -68,12 +69,12 @@
   var TABS = [["avance", "Avance"], ["participantes", "Participantes"], ["asistida", "Sesiones asistidas"], ["resultados", "Resultados"], ["individuales", "Individuales"], ["informe", "Informe"]];
   async function detalle(el, id, tab, extra) {
     var sb = App.sb, a = await App.q(sb.from("sgsst_psico_aplicaciones").select("*").eq("id", id).eq("empresa_id", App.empresaId()).maybeSingle());
-    if (!a) { el.innerHTML = '<div class="panel">' + App.vacio("No encontramos esta aplicación", "Puede que la hayan eliminado o que no pertenezca a esta empresa.", '<a class="btn" href="#/psicosocial">Volver a psicosocial</a>') + "</div>"; return; }
+    if (!a) { el.innerHTML = '<div class="panel">' + App.vacio("No encontramos esta aplicación", "Puede que la hayan eliminado o que no pertenezca a esta empresa.", '<a class="btn" href="#/psicosocial">Volver a aplicaciones</a>') + "</div>"; return; }
     var tabs = TABS.filter(function (t) { return t[0] !== "individuales" || esPsi(); });
     tab = tabs.some(function (t) { return t[0] === tab; }) ? tab : "avance";
     var gest = puedeGestionar(), psis = await App.q(sb.from("sgsst_miembros").select("user_id,nombre").eq("empresa_id", App.empresaId()).eq("rol", "psicologo").eq("activo", true)) || [];
     var psi = psis.filter(function (p) { return p.user_id === a.psicologo_id; })[0];
-    var h = '<div class="cab no-imprimir"><div><p style="margin:0"><a href="#/psicosocial">← Psicosocial</a></p><h1>' + esc(a.nombre) + "</h1><p>" + chip(EST_APL, a.estado) + " &nbsp;" + esc(a.periodo || "") + " · " + App.fecha(a.fecha_inicio) + " a " + App.fecha(a.fecha_cierre) + " · " + a.minutos_max_en_linea + " min en línea · Psicólogo: " + esc(psi ? psi.nombre || "sin nombre" : "sin asignar") + "</p></div>" +
+    var h = '<div class="cab no-imprimir"><div><p style="margin:0"><a href="#/psicosocial">← Aplicaciones</a></p><h1>' + esc(a.nombre) + "</h1><p>" + chip(EST_APL, a.estado) + " &nbsp;" + esc(a.periodo || "") + " · " + App.fecha(a.fecha_inicio) + " a " + App.fecha(a.fecha_cierre) + " · " + a.minutos_max_en_linea + " min en línea · Psicólogo: " + esc(psi ? psi.nombre || "sin nombre" : "sin asignar") + "</p></div>" +
       '<div class="acciones">' + (gest && a.estado !== "cerrada" ? '<button class="btn" type="button" id="b-ed">' + App.icono("pencil") + " Editar</button>" : "") +
       (gest && a.estado === "borrador" ? '<button class="btn btn-primario" type="button" id="b-ini">Iniciar aplicación</button>' : "") +
       (gest && a.estado === "en_curso" ? '<button class="btn" type="button" id="b-cer">Cerrar aplicación</button>' : "") + "</div></div>" +
@@ -124,7 +125,7 @@
       h += "</section>";
     } else h += App.alerta("info", "Confidencialidad", " Aquí asignas a quién se le aplica, pero no ves quién ha respondido ni qué respondió: eso solo lo ve el psicólogo. En la pestaña Avance ves los conteos.");
     h += '<section class="panel sin-pad" style="margin-top:1rem" aria-labelledby="h-as"><div style="padding:1.1rem 1.25rem 0"><h2 id="h-as">Asignar colaboradores</h2><p class="sec peq" style="margin:.25rem 0 0">La forma depende del cargo (Tabla 1 del manual): <strong>A</strong> para jefaturas, profesionales y técnicos; <strong>B</strong> para auxiliares y operarios (incluye conductores). Revisa la sugerida antes de asignar.</p></div>';
-    if (!cols.length) h += '<div style="padding:1rem 1.25rem">' + App.vacio("No hay colaboradores activos", "Registra a tu equipo en la sección Conductores para poder asignarlos.", '<a class="btn" href="#/conductores">Ir a Conductores</a>') + "</div>";
+    if (!cols.length) h += '<div style="padding:1rem 1.25rem">' + App.vacio("No hay colaboradores activos", "Registra a tu equipo en Trabajadores para poder asignarlos.", '<a class="btn" href="#/psico-personas">Ir a Trabajadores</a>') + "</div>";
     else h += '<div class="tabla-wrap"><table><thead><tr><th scope="col"><span class="solo-lectores">Seleccionar</span></th><th scope="col">Colaborador</th><th scope="col">Cargo</th><th scope="col">Forma</th><th scope="col">Modalidad</th><th scope="col">Estado</th></tr></thead><tbody>' +
       cols.map(function (c) { var asg = asignados[c.id], f = sugerirForma(c.cargo);
         return "<tr><td>" + (asg ? "" : '<input type="checkbox" data-sel="' + esc(c.id) + '" aria-label="Asignar a ' + esc(c.nombre) + '"' + (cerrada ? " disabled" : "") + ">") + "</td><td><strong>" + esc(c.nombre) + '</strong><div class="sec peq">' + esc(c.documento || "") + "</div></td><td>" + esc(c.cargo || "—") + "</td><td>" +
@@ -294,5 +295,6 @@
     });
   }
 
-  App.registrar("psicosocial", { titulo: "Psicosocial", async render(el, args) { if (!App.puedeVerPsico()) { el.innerHTML = '<div class="panel">' + App.vacio("Esta sección no está disponible para tu rol", "El módulo psicosocial lo ven el líder, el gerente, el psicólogo y el auditor de la empresa.") + "</div>"; return; } if (args[0]) return detalle(el, args[0], args[1], args[2]); return lista(el); } });
+  App.psicoTabs = { asistida: tAsistida, resultados: tResultados, individuales: function (el, a) { return App.psicoIndividual(el, a); } };
+  App.registrar("psicosocial", { titulo: "Aplicaciones", async render(el, args) { if (!App.puedeVerPsico()) { el.innerHTML = '<div class="panel">' + App.vacio("Esta sección no está disponible para tu rol", "El módulo psicosocial lo ven el líder, el gerente, el psicólogo y el auditor de la empresa.") + "</div>"; return; } if (args[0]) return detalle(el, args[0], args[1], args[2]); return lista(el); } });
 })();
