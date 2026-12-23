@@ -58,7 +58,7 @@ export function plantillaCorreo(o: OpcionesCorreo): string {
   const pie = o.interno ? "" : `
     <p style="margin:22px 0 0;font:12px/1.6 ${fuente};color:${GRIS}">
       ${esc(o.motivo ?? "Recibes este correo porque usaste un servicio de PascalIA en pascalia.lat.")}
-      Responsable del tratamiento: Danilo Orlando Torrado Blanco (PascalIA), Calle 11 # 13-55, Ábrego, Norte de Santander, Colombia.<br>
+      Responsable del tratamiento: PASCALIA S.A.S., NIT 902.136.664-7, Calle 13 No. 10-28, Ábrego, Norte de Santander, Colombia.<br>
       <a href="${baja}" style="color:${GRIS}">Darme de baja</a> ·
       <a href="${SITIO}/eliminar-mis-datos/" style="color:${GRIS}">Eliminar mis datos</a> ·
       <a href="${SITIO}/politica-de-datos/" style="color:${GRIS}">Política de datos</a>

@@ -81,7 +81,7 @@
         '<a href="/reembolsos/">Reembolsos</a><a href="/politica-de-cookies/">Cookies</a>' +
         '<a href="/eliminar-mis-datos/">Eliminar mis datos</a><a href="/aviso-legal/">Aviso legal y créditos</a>' +
         '<button type="button" data-pl-cookies>Configurar cookies</button></nav>' +
-        "<p>PascalIA · Responsable: Danilo Orlando Torrado Blanco, C.C. 1.090.453.097 · Calle 11 # 13-55, Ábrego, Norte de Santander, Colombia · " +
+        "<p>PASCALIA S.A.S., NIT 902.136.664-7 · Calle 13 No. 10-28, Ábrego, Norte de Santander, Colombia · " +
         '<a href="mailto:contacto@pascalia.lat">contacto@pascalia.lat</a> · WhatsApp <a href="https://wa.me/573123885012">+57 312 388 5012</a></p>' +
         "<p>Servicios dirigidos a personas mayores de 18 años. Precios en pesos colombianos; lo que pagas se informa antes de cobrar.</p></footer>"));
     }
