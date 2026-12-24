@@ -188,13 +188,14 @@ body:not(.pad) #acc kbd{display:block}body:not(.pad) #acc{transform:scale(.84);t
 </main>
 
 <script>
-/* Librerías con versión y firma fijas; si jsDelivr falla se intenta unpkg. */
-const CDNS=["https://cdn.jsdelivr.net/npm/","https://unpkg.com/"];
-function cargaLib(ruta,firma,i=0){return new Promise((ok,mal)=>{const s=document.createElement("script");s.src=CDNS[i]+ruta;s.integrity=firma;s.crossOrigin="anonymous";s.onload=ok;s.onerror=()=>{s.remove();i+1<CDNS.length?cargaLib(ruta,firma,i+1).then(ok,mal):mal(new Error("no se pudo descargar "+ruta))};document.head.append(s)})}
+/* Las librerías viajan junto al juego (vacas_locas_lib/). Si faltan, se buscan en dos CDN con versión y firma fijas. */
+const CDNS=["vacas_locas_lib/","https://cdn.jsdelivr.net/npm/","https://unpkg.com/"];
+function cargaLib(ruta,firma,i=0){return new Promise((ok,mal)=>{const s=document.createElement("script");s.src=CDNS[i]+(i?ruta:ruta.split("/").pop());if(i){s.integrity=firma;s.crossOrigin="anonymous"}s.onload=ok;s.onerror=()=>{s.remove();i+1<CDNS.length?cargaLib(ruta,firma,i+1).then(ok,mal):mal(new Error("no se pudo descargar "+ruta))};document.head.append(s)})}
 </script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script src="vacas_locas_lib/three.min.js"></script>
+<script>if(!window.THREE)document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"><\/script>')</script>
+<script>if(!window.THREE)document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"><\/script>')</script>
 <script>
-if(!window.THREE)document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"><\/script>');
 addEventListener("error",()=>{if(!document.body.classList.contains("listo"))document.getElementById("cargaTxt").textContent=window.THREE?"Tu navegador no pudo iniciar los gráficos 3D. Prueba con Chrome, Safari o Firefox actualizados.":"No se pudo descargar el motor 3D. Revisa tu conexión y recarga la página."});
 </script>
 <script>
@@ -1338,12 +1339,13 @@ const Papayera={
   async graba(nombre){
     const T0=this.temas[nombre],{paso,n}=T0,bar=paso*n,seg=T0.forma.length*8*bar+.02,OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
     // cada compás se graba aparte (un solo grafo con miles de notas ahoga al navegador), se suman y al final van el eco y el compresor
-    let sr=32000;try{new OC(2,64,sr)}catch(e){sr=44100}
+    let sr=TACTIL?24000:32000;try{new OC(2,64,sr)}catch(e){sr=44100}
     const N=Math.ceil(seg*sr),dL=new Float32Array(N),dR=new Float32Array(N),hecho={},hace=c=>new Promise((ok,mal)=>{c.oncomplete=e=>ok(e.renderedBuffer);const q=c.startRendering();if(q&&q.catch)q.catch(mal)});
     let sem=nombre.length*977;const rnd=()=>(sem=(sem*16807)%2147483647)/2147483647,rui=new Float32Array(sr);for(let i=0;i<sr;i++)rui[i]=rnd()*2-1;
+    const respira=()=>new Promise(o=>setTimeout(o,TACTIL?30:0)); // deja dibujar al juego entre compás y compás
     let b0=0;for(let iS=0;iS<T0.forma.length;iS++){const sec=T0.forma[iS],S=T0[sec],ult=T0.forma[iS+1]!==sec,entra=T0.forma[iS-1]!==sec;
       for(let i=0;i<8;i++,b0++){const corte=i===7&&ult,golpe=i===0&&entra,cl=sec+i+corte+golpe;
-        const b=hecho[cl]||(hecho[cl]=await hace(this.compas(OC,sr,rui,rnd,T0,S,i,corte,golpe))),o=Math.round(b0*bar*sr),x=b.getChannelData(0),y=b.getChannelData(1);
+        const b=hecho[cl]||(hecho[cl]=await respira().then(()=>hace(this.compas(OC,sr,rui,rnd,T0,S,i,corte,golpe)))),o=Math.round(b0*bar*sr),x=b.getChannelData(0),y=b.getChannelData(1);
         for(let k=0,m=Math.min(x.length,N-o);k<m;k++){dL[o+k]+=x[k];dR[o+k]+=y[k]}}}
     const c=new OC(2,N,sr),fu=c.createBufferSource(),bu=c.createBuffer(2,N,sr);bu.getChannelData(0).set(dL);bu.getChannelData(1).set(dR);fu.buffer=bu;
     const sal=c.createDynamicsCompressor();sal.threshold.value=-14;sal.ratio.value=3;sal.attack.value=.006;sal.release.value=.16;const G=c.createGain();G.gain.value=.95;fu.connect(G);G.connect(sal);sal.connect(c.destination);
@@ -1592,7 +1594,7 @@ const guarda={lee(){try{return JSON.parse(localStorage.getItem("vacas_locas_pref
   pon(o){try{if(window.PascaliaConsent&&!PascaliaConsent.permitido("preferencias"))return;localStorage.setItem("vacas_locas_prefs",JSON.stringify({...this.lee(),...o}))}catch(e){}}};
 const pref={nombre:"",rol:"e",camara:1,sonido:true,nv:3,ne:3,mapa:"parque",nivel:.6,...guarda.lee()};
 const TACTIL=matchMedia("(pointer:coarse)").matches,CALMA=matchMedia("(prefers-reduced-motion:reduce)").matches;
-let pad=TACTIL,calidad=TACTIL?1:2;
+let pad=TACTIL,calidad=TACTIL?1:2,ligero=false;
 const NOMBRES_V=["Lucero","Azabache","Candelo","Tizón","Relámpago","Pólvora"],NOMBRES_E=["Yuliana","Chepe","Nubia","Ramiro","Doña Carmen","Lalo","Toño","Marleny"];
 
 /* ---------- escena ---------- */
@@ -1609,7 +1611,7 @@ const fx=new Fuegos(esc,TACTIL);
 let mundo=null,anchoV=1,altoV=1;
 function ponMundo(id){if(mundo&&mundo.def.id===id)return;if(mundo){esc.remove(mundo.g);mundo.libera()}mundo=new Mundo(id);esc.add(mundo.g);
   const L=id==="parque"?[[815,735],[1185,735],[828,945],[1172,945]]:[[180,800],[700,800],[1300,800],[1820,800]];calidas.forEach((l,i)=>l.position.set(X(L[i][0]),5,Z(L[i][1])));pintaMapa()}
-function escala(){anchoV=innerWidth;altoV=innerHeight;const r=Math.min(devicePixelRatio||1,[1,1.4,2][calidad]);ren.setPixelRatio(calidad?r:Math.min(r,.85));ren.setSize(anchoV,altoV,false);cam.aspect=anchoV/altoV;cam.fov=cam.aspect<1?lim(58+(1-cam.aspect)*26,58,74):56;cam.updateProjectionMatrix();ren.shadowMap.enabled=calidad>0;luna.castShadow=calidad>0}
+function escala(){anchoV=innerWidth;altoV=innerHeight;const r=Math.min(devicePixelRatio||1,[1,1.4,2][calidad]);ren.setPixelRatio(calidad?r:Math.min(r,ligero?.6:.85));ren.setSize(anchoV,altoV,false);cam.aspect=anchoV/altoV;cam.fov=cam.aspect<1?lim(58+(1-cam.aspect)*26,58,74):56;cam.updateProjectionMatrix();ren.shadowMap.enabled=calidad>0;luna.castShadow=calidad>0}
 addEventListener("resize",escala);
 
 /* ---------- estado de la partida ---------- */
@@ -1731,7 +1733,7 @@ function hud(dt){
 const ritmoDe=s=>s.m.densidad*(Math.max(1,s.j.filter(p=>p.rol==="v").length)/3)**.95;
 
 /* ---------- bucle ---------- */
-let acu=0,ant=performance.now(),fps=60,tl=0,nc=0,cohete=1;
+let acu=0,ant=performance.now(),fps=60,tl=0,nc=0,malas=0,cohete=1;
 function avanza(dt){ // física a paso fijo
   if(!S0||(pausa&&modo==="solo"))return;
   const p=yo();
@@ -1764,11 +1766,17 @@ function dibuja(dt){
   ren.render(esc,cam);hud(dt);
 }
 function cuadro(n){
-  requestAnimationFrame(cuadro);const dt=Math.min(.1,(n-ant)/1000);if(dt<=0)return;ant=n;if(!S0||!mundo)return;
-  const q=pausa&&modo==="solo"?0:dt;tiempo+=q;avanza(dt);dibuja(q||1e-4);
-  // baja la calidad sola si el equipo no alcanza
-  fps+=(1/dt-fps)*.04;if(!document.hidden&&(tl+=dt)>4){if(fps<(calidad===2?40:27)&&calidad>0){if(++nc>=2){calidad--;escala();nc=0}}else nc=0;tl=2.5}
+  requestAnimationFrame(cuadro);const real=(n-ant)/1000;if(real<=0)return;ant=n;if(!S0||!mundo)return;
+  // las animaciones se suavizan, pero la partida avanza con el reloj real: en un equipo lento no se congela el conteo
+  const dt=Math.min(.1,real),q=pausa&&modo==="solo"?0:dt;tiempo+=q;avanza(q?Math.min(.26,real):0);dibuja(q||1e-4);
+  // baja la calidad sola, y rápido, si el equipo no alcanza
+  if(document.hidden||real>3){tl=nc=0;return}
+  tl+=real;nc++;if(tl<1.5||nc<4)return;fps=nc/tl;tl=nc=0;
+  if(calidad>0?fps<(calidad===2?40:27):!ligero&&fps<20){if(++malas>=2||fps<14){if(calidad)calidad=fps<14?0:calidad-1;else ligero=true;malas=0;escala()}}else malas=0;
 }
+// si el sistema le quita la memoria gráfica a la página, se avisa y se recupera
+lz.addEventListener("webglcontextlost",e=>{e.preventDefault();aviso("El equipo pausó los gráficos. Recuperando…")});
+lz.addEventListener("webglcontextrestored",()=>{calidad=0;escala()});
 // el anfitrión sigue simulando aunque su pestaña quede en segundo plano
 try{const w=new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),50)"])));w.onmessage=()=>{if(document.hidden&&modo!=="menu"&&modo!=="solo"&&S0){const n=performance.now(),d=(n-ant)/1000;if(d>.04){ant=n;avanza(Math.min(.25,d))}}}}catch(e){}
 document.addEventListener("visibilitychange",()=>{if(document.hidden){tec.clear();if(modo==="solo"&&S0&&S0.fase!=="fin")abrePausa()}});
