@@ -1262,15 +1262,21 @@ const Son={on:true,listo:false,cargando:false,mus:null,
     S.guau=new Tone.Synth({oscillator:{type:"sawtooth"},envelope:{attack:.006,decay:.09,sustain:0,release:.03}}).connect(new Tone.Filter(1100,"bandpass").connect(F));S.guau.volume.value=-9;
   },
   /* La banda se graba una sola vez en memoria y luego se reproduce: suena llena y casi no gasta procesador en el celular.
-     Primero el fandango; mientras suena se graba el porro, y después se alternan. */
+     En el menú alternan fandango y porro; en la partida suena «Candela», el frenético. */
+  listas:{menu:["fandango","porro"],juego:["candela"]},pistas:{},amb:"menu",turno:0,
   async toca(){
-    try{
-      const pon=b=>{const p=new Tone.Player(new Tone.ToneAudioBuffer(b)).connect(this.M);p.fadeOut=.02;return p};
-      this.pistas=[pon(await Papayera.graba("fandango"))];this.sigue(0);
-      setTimeout(async()=>{try{this.pistas.push(pon(await Papayera.graba("porro")))}catch(e){}},2500);
-    }catch(e){console.warn("Sin papayera:",e.message)}
+    for(let k=0;k<3;k++){ // primero lo que hace falta ya; lo demás, con calma
+      const f=[...this.listas[this.amb],...this.listas.juego,...this.listas.menu].find(n=>!(n in this.pistas));if(!f)break;this.pistas[f]=null;
+      try{const p=new Tone.Player(new Tone.ToneAudioBuffer(await Papayera.graba(f))).connect(this.M);p.fadeOut=.12;this.pistas[f]=p;if(!this.mus||(this.listas[this.amb].includes(f)&&!this.listas[this.amb].includes(this.suena)))this.sigue()}catch(e){console.warn("Sin papayera:",e.message)}
+      await new Promise(r=>setTimeout(r,1200));
+    }
   },
-  sigue(i){const p=this.mus=this.pistas[i%this.pistas.length];p.playbackRate=this.vel||1;p.onstop=()=>this.sigue(i+1);p.start()},
+  sigue(){
+    const l=this.listas[this.amb].filter(n=>this.pistas[n]),n=l.length?l[this.turno++%l.length]:Object.keys(this.pistas).find(n=>this.pistas[n]);if(!n)return;
+    if(this.mus){this.mus.onstop=()=>{};this.mus.stop()}
+    const p=this.mus=this.pistas[n];this.suena=n;p.playbackRate=this.vel||1;p.onstop=()=>{if(this.mus===p)this.sigue()};p.start("+0.03");
+  },
+  ambiente(a){if(this.amb===a)return;this.amb=a;this.turno=0;if(this.mus)this.sigue()},
   apuro(x){const v=x?1.12:1;if(this.vel===v)return;this.vel=v;if(this.mus)this.mus.playbackRate=v},
   volMus(v){if(this.listo)this.M.gain.rampTo(v,.4)},
   /* f = fuerza 0–1 según la distancia */
@@ -1296,9 +1302,19 @@ const Son={on:true,listo:false,cargando:false,mus:null,
 };
 
 /* Papayera sintetizada nota por nota: dos trompetas, dos clarinetes, bombardino, tuba, bombo con madera, redoblante y platillos.
-   Los dos temas son originales de este juego. */
+   Los tres temas son originales de este juego. */
 const Papayera={
   temas:{
+    // el frenético de las partidas: tonalidad menor, semicorcheas corridas y golpes secos; melodía original
+    candela:{paso:.103,n:16,furia:1,forma:"ABCADBCD",
+      A:{ac:"Am Am E E E E Am Am",lid:"T",mel:["A5 1 G#5 1 A5 1 C6 2 A5 1 E5 2 A5 1 G#5 1 A5 1 C6 2 A5 1 E5 2", "E5 1 F5 1 E5 1 D#5 1 E5 2 C5 2 A4 4 - 4", "G#5 1 F5 1 G#5 1 B5 2 G#5 1 E5 2 G#5 1 F5 1 G#5 1 B5 2 G#5 1 E5 2", "E5 1 F5 1 E5 1 D5 1 C5 2 B4 2 G#4 4 - 4", "B5 1 A5 1 B5 1 D6 2 B5 1 G#5 2 B5 1 A5 1 B5 1 D6 2 B5 1 G#5 2", "F5 1 E5 1 F5 1 G#5 1 F5 2 D5 2 B4 4 - 4", "C6 2 B5 1 A5 1 G#5 2 A5 2 E5 2 F5 1 E5 1 D5 2 C5 2", "B4 1 C5 1 D5 1 B4 1 A4 2 - 2 A5 2 - 6"],
+        res:["", "- 8 A3 1 C4 1 E4 2 C4 1 E4 1 A4 2", "", "- 8 E3 1 G#3 1 B3 2 G#3 1 B3 1 D4 2", "", "- 8 G#3 1 B3 1 D4 2 B3 1 D4 1 F4 2", "", ""]},
+      B:{ac:"Dm Dm Am Am E E Am A",lid:"TK",mel:["D5 2 F5 2 A5 2 F5 2 D6 3 A5 3 F5 2", "A5 1 A5 1 A5 1 G5 1 F5 2 D5 2 - 2 A5 2 G#5 2 A5 2", "C5 2 E5 2 A5 2 E5 2 C6 3 A5 3 E5 2", "E5 1 E5 1 E5 1 D5 1 C5 2 A4 2 - 2 E5 2 D#5 2 E5 2", "B4 2 D5 2 G#5 2 E5 2 B5 3 G#5 3 D5 2", "D5 1 D5 1 D5 1 C5 1 B4 2 G#4 2 - 2 B4 2 C5 2 D5 2", "E5 3 C5 3 A4 2 C5 3 E5 3 A5 2", "C#6 3 B5 3 A5 2 G5 2 F5 2 E5 2 C#5 2"],
+        res:["", "- 8 D4 1 A3 1 D4 1 F4 1 A4 2 F4 2", "", "- 8 C4 1 A3 1 C4 1 E4 1 A4 2 E4 2", "", "- 8 B3 1 G#3 1 B3 1 D4 1 E4 2 D4 2", "", ""]},
+      C:{ac:"Am E E Am Am Dm E Am",lid:"K",boza:1,mel:["A5 1 B5 1 C6 1 B5 1 A5 1 G#5 1 A5 1 E5 1 A5 1 B5 1 C6 1 B5 1 A5 1 G#5 1 A5 1 E5 1", "G#5 1 A5 1 B5 1 A5 1 G#5 1 F5 1 E5 1 D5 1 E5 2 G#5 2 B5 2 - 2", "B5 1 C6 1 D6 1 C6 1 B5 1 A5 1 G#5 1 F5 1 B5 1 C6 1 D6 1 C6 1 B5 1 A5 1 G#5 1 F5 1", "E5 1 F5 1 E5 1 D5 1 C5 1 D5 1 C5 1 B4 1 A4 2 E5 2 A5 2 - 2", "C6 1 C6 1 - 1 C6 1 B5 1 A5 1 G#5 1 A5 1 E6 1 E6 1 - 1 E6 1 D6 1 C6 1 B5 1 A5 1", "D6 1 C6 1 A5 1 F5 1 A5 1 F5 1 D5 1 F5 1 A5 2 D6 2 F6 2 - 2", "E6 1 D6 1 B5 1 G#5 1 B5 1 G#5 1 F5 1 D5 1 E5 1 F5 1 G#5 1 B5 1 D6 1 B5 1 G#5 1 E5 1", "A5 2 - 2 A5 2 - 2 A5 2 - 6"],
+        res:["A3 1 - 2 A3 1 - 2 E3 2 - 4 E3 1 E3 1 A3 2", "E3 1 - 2 E3 1 - 2 B3 2 - 4 B3 1 B3 1 E3 2", "E3 1 - 2 E3 1 - 2 B3 2 - 4 B3 1 B3 1 E3 2", "A3 1 - 2 A3 1 - 2 E3 2 - 4 E3 1 E3 1 A3 2", "A3 1 - 2 A3 1 - 2 E3 2 - 4 E3 1 E3 1 A3 2", "D4 1 - 2 D4 1 - 2 A3 2 - 4 A3 1 A3 1 D4 2", "E3 1 - 2 E3 1 - 2 B3 2 - 4 B3 1 B3 1 E3 2", "A3 2 - 2 A3 2 - 2 A3 2 - 6"]},
+      D:{ac:"Am G F E Am G F E",lid:"TK",mel:["A5 2 A5 1 A5 1 - 2 A5 2 C6 2 A5 1 A5 1 - 2 C6 2", "B5 2 G5 1 G5 1 - 2 G5 2 B5 2 G5 1 G5 1 - 2 B5 2", "A5 2 F5 1 F5 1 - 2 F5 2 A5 2 F5 1 F5 1 - 2 A5 2", "G#5 1 F5 1 E5 1 F5 1 G#5 1 B5 1 D6 1 B5 1 E6 4 - 4", "E6 3 C6 3 A5 2 E6 3 C6 3 A5 2", "D6 3 B5 3 G5 2 D6 3 B5 3 G5 2", "C6 3 A5 3 F5 2 C6 3 A5 3 F5 2", "B5 1 B5 1 B5 1 B5 1 G#5 1 G#5 1 G#5 1 G#5 1 E5 2 - 2 E5 2 - 2"],
+        res:["", "", "", "- 8 E4 1 D4 1 B3 1 G#3 1 E3 2 G#3 2", "", "", "", ""]}},
     porro:{paso:.142,n:16,forma:"ABCAD",
       A:{ac:"C G G C C F G C",lid:"T",mel:["G4 2 C5 2 E5 2 G5 4 E5 2 C5 4","D5 2 F5 2 D5 2 B4 4 G4 2 - 4","D5 2 F5 2 A5 2 G5 4 F5 2 D5 4","E5 2 G5 2 E5 2 C5 4 - 6","E5 2 E5 2 G5 2 C6 4 G5 2 E5 4","F5 2 A5 2 F5 2 C5 4 A4 2 - 4","D5 2 G5 2 F5 2 D5 4 B4 2 D5 2 F5 2","E5 3 D5 3 C5 4 - 6"],
         res:["","- 10 G3 2 B3 2 D4 2","","- 10 E4 2 D4 2 C4 2","","- 10 A3 2 C4 2 F4 2","","- 8 C4 2 E4 2 G4 2 E4 2"]},
@@ -1372,8 +1388,15 @@ const Papayera={
         if(S.lid==="T"){const g=this.acordes[ac][1],x=60+g[1]%12,y=60+g[2]%12;for(const p of n===16?[4,7,12,15]:[1,2,4,5]){nota("K",at(p),x+(x<62?12:0),paso*.7,.56);nota("K2",at(p),y+(y<62?12:0),paso*.7,.54)}}
         // bombardino lleno por debajo cuando no contesta
         if(!S.res[i]&&!S.boza){const g=this.acordes[ac][1],x=48+g[0]%12,y=48+g[1]%12;if(n===16){nota("B",at(0),x,paso*5,.55);nota("B",at(6),y,paso*2,.5);nota("B",at(8),y,paso*6,.55)}else{nota("B",at(0),x,paso*2.6,.55);nota("B",at(3),y,paso*2.6,.5)}}
-        for(const [p,m,d,v] of n===16?[[0,r,3.4,1],[6,q,1.6,.8],[8,q,3.2,1],[12,r,1.7,.8],[14,q,1.6,.75]]:[[0,r,1.8,1],[2,q,.8,.7],[3,q,1.7,1],[5,r,.8,.7]])nota("U",at(p),m,d*paso*.84,v);
-        if(n===16){
+        for(const [p,m,d,v] of T0.furia?[[0,r,2,1],[3,r,1.6,.8],[6,q,1.7,.95],[8,r,2,1],[11,r,1.6,.8],[14,q,1.7,.95]]:n===16?[[0,r,3.4,1],[6,q,1.6,.8],[8,q,3.2,1],[12,r,1.7,.8],[14,q,1.6,.75]]:[[0,r,1.8,1],[2,q,.8,.7],[3,q,1.7,1],[5,r,.8,.7]])nota("U",at(p),m,d*paso*.84,v);
+        if(T0.furia){
+          // bombo de 3-3-2, redoblante corrido, platillo en cada contratiempo y madera sin descanso
+          const pica=i===7&&S.boza;for(const [p,v] of pica?[[0,1],[4,1],[8,1]]:S.boza?[[0,.7],[6,.6],[8,.7],[14,.7]]:[[0,1],[3,.55],[6,.85],[8,.95],[11,.55],[14,.9]])P.bombo(at(p),v);
+          if(!pica){for(let p=0;p<16;p++){P.caja(at(p)+(rnd()-.5)*.004,({0:.7,3:.85,6:.95,8:.6,11:.85,14:1}[p]||.32)*(S.boza?.7:1));if(S.boza||p%4===3)P.madera(at(p),[.9,.35,.5,.85,.35,.5,.9,.4][p%8])}
+            for(const p of [2,6,10,14])P.plato(at(p),.9,1);for(const p of [0,4,8,12])P.plato(at(p),.4)}
+          else for(let p=10;p<16;p+=.5)P.caja(at(p),.45+(p-10)*.12);
+          if(corte&&!pica)for(let p=12;p<16;p+=.5)P.caja(at(p),.6+(p-12)*.14);
+        }else if(n===16){
           if(S.boza){for(const [p,v] of [[0,.9],[3,.7],[4,.5],[6,.95],[8,.6],[10,.9],[11,.5],[12,.8],[14,.6],[15,.45]])P.madera(at(p),v);P.tapa(at(0),.5);if(i%2)P.bombo(at(14),.55)}
           else{P.tapa(at(0),.75);P.tapa(at(6),.5);P.bombo(at(8),1);P.tapa(at(12),.4);P.bombo(at(14),.62);P.madera(at(3),.6);P.madera(at(11),.5)}
           for(let p=0;p<16;p++)P.caja(at(p)+(rnd()-.5)*.006,({0:.5,3:.72,6:.8,8:.4,10:.75,12:.6,14:.7}[p]||.2)*(S.boza?.6:1));
@@ -1598,8 +1621,8 @@ function nuevoSim(mapa,lista){const s=new Sim(mapa),n={v:0,e:0};for(const q of l
 function bots(nv,ne,nivel){const a=[...NOMBRES_V].sort(()=>Math.random()-.5),b=[...NOMBRES_E].sort(()=>Math.random()-.5),o=[];for(let i=0;i<nv;i++)o.push({id:"bv"+i,nombre:a[i],rol:"v",bot:true,nivel:lim(nivel+azar(-.12,.12),.1,1)});for(let i=0;i<ne;i++)o.push({id:"be"+i,nombre:b[i],rol:"e",bot:true,nivel:lim(nivel+azar(-.12,.12),.1,1)});return o}
 function monta(s,id){limpia();S0=s;yoId=id;uEv=0;finMostrado=false;ponMundo(s.m.id);perro=new Perro;esc.add(perro.g);uCuenta=9;uSeg=99;
   const p=yo();if(p){yaw=p.dir;cam3=null}}
-function fondo(){modo="menu";pausa=false;document.body.dataset.modo="menu";const s=nuevoSim(pref.mapa,bots(3,3,.6));s.previa=.1;monta(s,null);Son.volMus(.3);Son.apuro(false)}
-function entraJuego(m){modo=m;pausa=false;document.body.dataset.modo="juego";document.body.dataset.rol=yo().rol;cierraPaneles();if(document.activeElement)document.activeElement.blur();Son.inicia();Son.volMus(.42);Son.apuro(false);
+function fondo(){modo="menu";pausa=false;document.body.dataset.modo="menu";const s=nuevoSim(pref.mapa,bots(3,3,.6));s.previa=.1;monta(s,null);Son.volMus(.3);Son.ambiente("menu");Son.apuro(false)}
+function entraJuego(m){modo=m;pausa=false;document.body.dataset.modo="juego";document.body.dataset.rol=yo().rol;cierraPaneles();if(document.activeElement)document.activeElement.blur();Son.ambiente("juego");Son.inicia();Son.volMus(.42);Son.apuro(false);
   const v=yo().rol==="v";$("#b1 b").textContent=v?"Cucarachero":"Toreo";$("#b2 b").textContent=v?"Embestida":"Impulso";$("#b1 use").setAttribute("href",v?"#i-cuca":"#i-ruana");$("#b2 use").setAttribute("href",v?"#i-fuego":"#i-viento");
   $("#meta").textContent=v?"Quema espectadores y chamusca los premios":"Recoge premios y torea a las vacas";ponPad(pad)}
 function solo(){const nv=pref.nv,ne=pref.ne,l=bots(nv,ne,pref.nivel),i=l.findIndex(q=>q.rol===pref.rol);l[i]={id:"yo",nombre:miNombre(),rol:pref.rol};monta(nuevoSim(pref.mapa,l),"yo");entraJuego("solo")}
