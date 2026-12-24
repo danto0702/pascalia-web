@@ -36,7 +36,7 @@
       { k: "responsable", etq: "Responsable", req: true, attrs: 'list="dl-res" minlength="3" maxlength="160" autocomplete="off"' },
       { k: "programada_para", etq: "Fecha límite", tipo: "date", req: true },
       { k: "indicador", etq: "Cómo se sabrá que funcionó", ancho: true, attrs: 'maxlength="300"', ayuda: "Por ejemplo: ningún turno con más de 12 horas en el mes." },
-      { k: "aplicacion_id", etq: "Aplicación de la que sale", tipo: "select", opciones: apps.map(function (a) { return [a.id, a.nombre]; }), vacio: "Ninguna en particular", defecto: cerrada ? cerrada.id : "" }
+      { k: "aplicacion_id", etq: "Aplicación de la que sale", ayuda: "El informe de grupo de esa aplicación incluirá esta acción.", tipo: "select", opciones: apps.map(function (a) { return [a.id, a.nombre]; }), vacio: "Ninguna en particular", defecto: cerrada ? cerrada.id : "" }
     ];
     await App.crud(App.$("#pi-crud", el), {
       tabla: "sgsst_psico_acciones", titulo: "Plan de intervención", singular: "acción", botonNuevo: "Agregar acción", escribe: escribe(), orden: ["programada_para", true], borrar: true, campos: campos,
