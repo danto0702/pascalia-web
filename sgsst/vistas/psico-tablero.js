@@ -40,11 +40,11 @@
     var p = []; // pendientes: [título, detalle, enlace, texto del enlace]
     if (!psis.length) p.push(["Falta vincular un psicólogo", "Sin psicólogo no se puede iniciar una aplicación. Pídele a PascalIA que lo vincule.", "#/psico-config", "Ver"]);
     if (soyPsi && !r[3]) p.push(["Completa tus datos profesionales", "Los informes no son válidos sin tu tarjeta profesional y tu licencia.", "#/psico-config", "Completar"]);
-    if (a && U.gestiona() && a.estado === "borrador") p.push(t ? ["Inicia «" + a.nombre + "»", t + (t === 1 ? " persona asignada." : " personas asignadas.") + " Los enlaces se generan después de iniciar.", url(a, "avance"), "Abrir"] : ["Asigna participantes a «" + a.nombre + "»", "Define quiénes responden y con qué forma.", url(a, "participantes"), "Asignar"]);
+    if (a && U.gestiona() && a.estado === "borrador") p.push(t ? ["Inicia «" + a.nombre + "»", t + (t === 1 ? " persona asignada." : " personas asignadas.") + " Al iniciarla, el psicólogo podrá aplicar la batería.", url(a, "avance"), "Abrir"] : ["Asigna participantes a «" + a.nombre + "»", "Define a quiénes se les aplica y con qué forma.", url(a, "participantes"), "Asignar"]);
     if (a && a.estado === "en_curso") {
       var dias = App.dias(a.fecha_cierre), faltan = (av.pendiente || 0) + (av.consentimiento || 0) + (av.en_curso || 0);
       if (dias != null && dias <= 5 && faltan) p.push([dias < 0 ? "La fecha de cierre ya pasó" : dias === 0 ? "La aplicación cierra hoy" : "La aplicación cierra en " + dias + (dias === 1 ? " día" : " días"), "Faltan " + faltan + " por terminar.", url(a, "avance"), "Ver avance"]);
-      if (asis) p.push([asis + (asis === 1 ? " sesión asistida pendiente" : " sesiones asistidas pendientes"), "Las diriges tú, leyendo cada pregunta.", "#/psico-asistidas/" + esc(a.id), "Ir a sesiones"]);
+      if (asis) p.push([asis + (asis === 1 ? " persona por aplicar" : " personas por aplicar"), "La batería la aplicas tú, persona por persona.", "#/psico-asistidas/" + esc(a.id), "Aplicar"]);
       if (t && !faltan) p.push(["Todas las personas terminaron", "Cierra la aplicación para ver los resultados por grupos.", url(a, "avance"), "Abrir"]);
     }
     if (lider && cerrada && !infs.some(function (i) { return i.contenido && i.contenido.aplicacion_id === cerrada.id; })) p.push(["Genera el informe de grupo", "«" + cerrada.nombre + "» ya está cerrada.", url(cerrada, "informe"), "Generar"]);
@@ -57,7 +57,7 @@
     else {
       var fila = function (etq, n) { return "<li><span>" + etq + '</span><strong class="tab">' + (n || 0) + "</strong></li>"; };
       h += '<p><strong>' + esc(a.nombre) + "</strong> " + U.chip(U.EST_APL, a.estado) + '<br><span class="sec peq">' + App.fecha(a.fecha_inicio) + " a " + App.fecha(a.fecha_cierre) + "</span></p>";
-      h += t ? '<p class="sec" style="margin-bottom:.6rem">Completaron <strong class="tab">' + (av.completo || 0) + '</strong> de <strong class="tab">' + t + "</strong> personas.</p>" + App.barra(av.completo || 0, t, "Participación") + '<ul class="lista" style="margin-top:.75rem">' + fila("Respondiendo", (av.en_curso || 0) + (av.consentimiento || 0)) + fila("Sin empezar", av.pendiente) + fila("Tiempo vencido", av.vencido) + fila("No aceptaron", av.no_acepta) + "</ul>" : '<p class="sec">Todavía no tiene participantes.</p>';
+      h += t ? '<p class="sec" style="margin-bottom:.6rem">Completaron <strong class="tab">' + (av.completo || 0) + '</strong> de <strong class="tab">' + t + "</strong> personas.</p>" + App.barra(av.completo || 0, t, "Participación") + '<ul class="lista" style="margin-top:.75rem">' + fila("En proceso", (av.en_curso || 0) + (av.consentimiento || 0)) + fila("Sin empezar", av.pendiente) + fila("Sin terminar", av.vencido) + fila("No aceptaron", av.no_acepta) + "</ul>" : '<p class="sec">Todavía no tiene participantes.</p>';
       h += '<p style="margin:.9rem 0 0"><a href="' + url(a, "avance") + '">Ver la aplicación</a></p>';
     }
     h += '</section><section class="panel" aria-labelledby="k-p"><h2 id="k-p">Qué sigue</h2>' + (p.length ? '<ul class="lista">' + p.map(function (x) { return "<li><div><strong>" + esc(x[0]) + '</strong><span class="sub">' + esc(x[1]) + '</span></div><a class="btn btn-peq" href="' + x[2] + '">' + esc(x[3]) + "</a></li>"; }).join("") + "</ul>" : '<p class="sec">' + (a ? "No tienes nada pendiente." : "Crea una aplicación para comenzar.") + "</p>") + "</section></div>";
@@ -79,7 +79,7 @@
       var h2 = App.$(".seccion-apl > .cab h2", el); if (h2 && h2.textContent === titulo) { var c = h2.parentNode; c.classList.add("sin-titulo"); h2.remove(); }
     } });
   }
-  seccion("psico-asistidas", "Sesiones asistidas", "asistida", "Para quien no puede responder solo.");
+  seccion("psico-asistidas", "Aplicar batería", "asistida", "El psicólogo la aplica a una persona a la vez.");
   seccion("psico-resultados", "Resultados por grupos", "resultados", "Puntajes y niveles de riesgo de cada aplicación, sin datos de personas.");
   seccion("psico-individuales", "Informes individuales", "individuales", "Uno por trabajador, reservado.", true);
 
