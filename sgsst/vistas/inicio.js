@@ -19,7 +19,7 @@
     var r = await Promise.all([U.rpc("sgsst_psico_avance", { p_aplicacion: a.id }), App.q(App.sb.from("sgsst_informes").select("id").eq("empresa_id", e.id).eq("tipo", "psicosocial").eq("estado", "listo_para_firma"))]), n = (r[1] || []).length;
     return dato("Aplicación más reciente", esc(a.nombre) + " " + U.chip(U.EST_APL, a.estado)) + dato("Participación", r[0].total ? (r[0].completo || 0) + " de " + r[0].total + " completaron" : "Sin participantes") + dato("Informes por firmar", n ? String(n) : "Ninguno");
   }
-  var TEXTO = { pesv: "Plan de 24 pasos, flota, inspecciones, siniestros e indicadores, según la Resolución 40595 de 2022.", psico: "Batería oficial, sesiones asistidas, resultados, informes y Comité de Convivencia, según la Resolución 2646 de 2008." };
+  var TEXTO = { pesv: "Plan de 24 pasos, flota, inspecciones, siniestros e indicadores, según la Resolución 40595 de 2022.", psico: "Aplicación de la batería oficial por el profesional, resultados, informes y Comité de Convivencia, según la Resolución 2646 de 2008." };
   App.registrar("inicio", {
     titulo: "Inicio",
     async render(el) {
