@@ -185,7 +185,7 @@
     ["plan", "Plan PESV · 24 pasos", "plan"], ["imagen", "Imagen corporativa", "building"], ["diagnostico", "Diagnóstico", "diag"], ["riesgos", "Riesgos viales", "risk"], ["plan-anual", "Plan anual", "calendar"], ["capacitacion", "Capacitación", "book"],
     ["siniestros", "Siniestros", "alert"], ["indicadores", "Indicadores", "chart"], ["informes", "Informes del PESV", "file"], ["configuracion", "Nivel y constante K", "settings"],
     ["psico", "Tablero", "home"], ["psicosocial", "Aplicaciones", "inspect"], ["psico-personas", "Trabajadores", "id"], ["psico-asistidas", "Aplicar batería", "book"],
-    ["psico-resultados", "Resultados por grupos", "chart"], ["psico-individuales", "Informes individuales", "diag"], ["psico-informes", "Informes de grupo", "file"],
+    ["psico-resultados", "Resultados por grupos", "chart"], ["psico-individuales", "Informes individuales", "diag"], ["psico-informes", "Informes de grupo", "file"], ["psico-plan", "Plan de intervención", "calendar"],
     ["convivencia", "Casos", "lock"], ["convivencia-actas", "Actas", "plan"], ["convivencia-comite", "Comité y miembros", "users"], ["psico-config", "Psicólogo y batería", "settings"],
     ["empresa", "Empresa y accesos", "building"], ["seguridad", "Seguridad de la cuenta", "lock"]
   ];
@@ -200,12 +200,12 @@
       inf: { base: ["pesv", "plan", "inspecciones", "vehiculos"], gerente: ["pesv", "plan", "indicadores", "informes"], auditor: ["pesv", "plan", "indicadores", "informes"], especialista_sst: ["pesv", "plan", "indicadores", "informes"] } },
     psico: { nombre: "Riesgo psicosocial", largo: "Valoración del riesgo psicosocial", icono: "users", config: "psico-config", grupos: [
       ["bateria", "Aplicación", ["psicosocial", "psico-personas", "psico-asistidas"]],
-      ["analizar", "Analizar e informar", ["psico-resultados", "psico-individuales", "psico-informes"]],
+      ["analizar", "Analizar e intervenir", ["psico-resultados", "psico-individuales", "psico-informes", "psico-plan"]],
       ["comite", "Comité de Convivencia", ["convivencia", "convivencia-actas", "convivencia-comite"]]],
-      inf: { base: ["psico", "psicosocial", "psico-personas", "psico-resultados"], psicologo: ["psico", "psicosocial", "psico-asistidas", "psico-individuales"], gerente: ["psico", "psicosocial", "psico-resultados", "psico-informes"], auditor: ["psico", "psicosocial", "psico-resultados", "psico-informes"] } }
+      inf: { base: ["psico", "psicosocial", "psico-resultados", "psico-plan"], psicologo: ["psico", "psicosocial", "psico-asistidas", "psico-individuales"], gerente: ["psico", "psicosocial", "psico-resultados", "psico-informes"], auditor: ["psico", "psicosocial", "psico-resultados", "psico-informes"] } }
   };
   var SIS_DE = {}; Object.keys(SISTEMAS).forEach(function (k) { var x = SISTEMAS[k]; [k, x.config].concat.apply([k, x.config], x.grupos.map(function (g) { return g[2]; })).forEach(function (id) { SIS_DE[id] = k; }); });
-  var CORTO = { plan: "Plan", "psico-resultados": "Resultados", "psico-asistidas": "Aplicar", "psico-individuales": "Informes", "psico-informes": "Informes", informes: "Informes" };
+  var CORTO = { plan: "Plan", "psico-resultados": "Resultados", "psico-asistidas": "Aplicar", "psico-individuales": "Informes", "psico-plan": "Plan", "psico-informes": "Informes", informes: "Informes" };
   // El menú marca la sección a la que pertenece cada pestaña de una aplicación.
   var TAB_SECCION = { asistida: "psico-asistidas", resultados: "psico-resultados", individuales: "psico-individuales", informe: "psico-informes" };
   function seccionDe(r) { return r.id === "psicosocial" && TAB_SECCION[r.args[1]] || r.id; }
