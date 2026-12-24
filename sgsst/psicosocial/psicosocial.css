@@ -1,9 +1,7 @@
-/* Cuestionarios psicosociales (trabajador en móvil y sesión asistida). Objetivos táctiles >= 48px, texto base 1.0625rem. */
+/* Cuestionarios psicosociales (los aplica el psicólogo). Objetivos táctiles >= 48px, texto base 1.0625rem. */
 body.ps { font-size: 1.0625rem; background: var(--fondo); }
 .ps-top { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 2px solid var(--texto); padding: .6rem 1rem; padding-top: max(.6rem, env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .ps-marca { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; } .ps-marca .logo { font-size: 1.0625rem; white-space: normal; } .ps-marca .peq { margin-top: .1rem; }
-.ps-tiempo { display: inline-flex; flex: none; white-space: nowrap; align-items: center; gap: .4rem; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.125rem; border: 2px solid var(--texto); border-radius: 999px; padding: .25rem .8rem; background: #fff; }
-.ps-tiempo.ps-poco, .ps-poco { color: var(--crit); border-color: var(--crit); }
 .ps-main { padding: 1rem 1rem 9rem; max-width: 640px; margin: 0 auto; outline: none; display: grid; gap: 1rem; align-content: start; }
 .ps-main h1 { font-size: 1.5rem; } .ps-main h2 { font-size: 1.1875rem; } .ps-main h1:focus, .ps-main h2:focus { outline: none; }
 .ps-main p { margin: 0; }
@@ -41,12 +39,18 @@ body.ps { font-size: 1.0625rem; background: var(--fondo); }
 @media (min-width: 640px) { .ps-opciones:not(.dos) { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } .ps-op { justify-content: center; text-align: center; flex-direction: column; gap: .2rem; } }
 @media (min-width: 900px) { .ps-main { max-width: 760px; } }
 
-/* Sesión asistida dentro de la app del líder/psicólogo */
+/* Aplicación individual dentro de la app */
 .ps-embebido { border: 1px solid var(--linea); border-radius: var(--r-p); background: var(--fondo); overflow: clip; }
 .ps-embebido .ps-top { position: static; }
 .ps-embebido .ps-main { padding-bottom: 1.5rem; max-width: 760px; }
 .ps-embebido .ps-pie { position: sticky; bottom: 0; border-top: 2px solid var(--texto); }
+@media (max-width: 480px) { .ps-embebido .ps-pie .btn { flex: 1 1 0; min-width: 0; padding-inline: .4rem; font-size: 1rem; } }
 .cab[hidden], .tabs[hidden] { display: none; }
 body:has(.ps-embebido) .nav-inf { display: none; }
 body:has(.ps-embebido) .principal { padding-bottom: 1.5rem; }
 @media (max-width: 639px) { .ps-marca .logo small { display: none; } }
+.opciones-radio { border: 0; padding: 0; margin: 0; display: grid; gap: .75rem; }
+.opcion { display: flex; align-items: flex-start; gap: .8rem; padding: 1rem; border: 2px solid var(--linea); border-radius: 14px; background: #fff; cursor: pointer; }
+.opcion:hover { background: #F6F2E7; } .opcion:has(input:checked) { border-color: var(--texto); background: #FFF6DA; } .opcion:has(input:focus-visible) { outline: 3px solid var(--texto); outline-offset: 2px; }
+.opcion input { flex: none; width: 1.35rem; height: 1.35rem; min-height: 0; margin: .1rem 0 0; accent-color: var(--texto); }
+.opcion strong, .opcion span { display: block; } .opcion strong { font-weight: 600; } .opcion span { margin-top: .2rem; color: var(--sec); font-size: .9375rem; font-weight: 400; }

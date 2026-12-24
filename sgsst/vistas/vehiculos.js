@@ -66,6 +66,7 @@
           { k: "placa", etq: "Placa", req: true, attrs: 'maxlength="8" style="text-transform:uppercase" autocapitalize="characters"' }, { k: "tipo", etq: "Tipo", tipo: "select", opciones: TIPOS, req: true },
           { k: "propiedad", etq: "Propiedad", tipo: "select", opciones: PROPIEDAD, defecto: "propio", sinVacio: true }, { k: "estado", etq: "Estado", tipo: "select", opciones: ESTADOS, defecto: "operativo", sinVacio: true },
           { k: "marca", etq: "Marca" }, { k: "linea", etq: "Línea" }, { k: "modelo", etq: "Modelo (año)", tipo: "number", attrs: 'min="1950" max="2100" step="1"' }, { k: "kilometraje", etq: "Kilometraje", tipo: "number", attrs: 'min="0"' },
+          { k: "vin", etq: "VIN o número de chasis", ayuda: "Está en la tarjeta de propiedad." }, { k: "numero_motor", etq: "Número de motor" }, { k: "km_mes_estimado", etq: "Kilómetros al mes (estimado)", tipo: "number", attrs: 'min="0" step="1"' },
           { k: "soat_vence", etq: "SOAT vence", tipo: "date" }, { k: "rtm_vence", etq: "Revisión técnico-mecánica vence", tipo: "date" }, { k: "poliza_vence", etq: "Póliza vence", tipo: "date", ayuda: "Póliza de responsabilidad civil o contractual, si aplica." }
         ],
         normalizar: function (d) { if (d.placa) d.placa = d.placa.toUpperCase().replace(/\s|-/g, ""); return d; }

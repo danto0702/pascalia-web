@@ -3,6 +3,7 @@
   var App = window.App, esc = App.esc;
   var todos = false; // el mismo directorio de personas sirve a los dos sistemas; aquí se ven los conductores
   function solo(r) { return todos || r.es_conductor; }
+  function ops(s) { return s.split("|").map(function (x) { return [x, x]; }); }
   App.registrar("conductores", {
     titulo: "Conductores",
     async render(el) {
@@ -22,6 +23,9 @@
         campos: [
           { k: "nombre", etq: "Nombre completo", req: true, ancho: true }, { k: "documento", etq: "Documento de identidad" }, { k: "cargo", etq: "Cargo" },
           { k: "es_conductor", etq: "Conduce vehículos para la empresa", tipo: "checkbox", defecto: true, ancho: true },
+          { k: "fecha_nacimiento", etq: "Fecha de nacimiento", tipo: "date" }, { k: "genero", etq: "Género", tipo: "select", opciones: ops("Femenino|Masculino|Otro|Prefiere no decirlo") },
+          { k: "escolaridad", etq: "Escolaridad", tipo: "select", opciones: ops("Primaria|Bachillerato|Técnico|Tecnólogo|Profesional|Posgrado") }, { k: "tipo_vinculacion", etq: "Vinculación", tipo: "select", opciones: ops("Planta|Contrato a término fijo|Contrato a término indefinido|Prestación de servicios|Tercerizado|Aprendiz o practicante") },
+          { k: "medio_transporte", etq: "Cómo llega al trabajo", tipo: "select", opciones: ops("Motocicleta|Automóvil|Bicicleta|A pie|Transporte público|Transporte de la empresa|Fluvial|Otro") }, { k: "licencia_numero", etq: "Número de licencia de conducción" },
           { k: "licencia_categoria", etq: "Categoría de licencia", tipo: "select", opciones: ["A1", "A2", "B1", "B2", "B3", "C1", "C2", "C3"].map(function (x) { return [x, x]; }), vacio: "Sin licencia" }, { k: "licencia_vence", etq: "La licencia vence", tipo: "date" },
           { k: "activo", etq: "Activo", tipo: "checkbox", defecto: true }
         ]
