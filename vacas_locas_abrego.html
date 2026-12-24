@@ -1262,11 +1262,14 @@ class Fuegos{
    ============================================================ */
 const Son={on:true,listo:false,cargando:false,mus:null,
   async inicia(){
-    if(this.listo){if(Tone.context.state!=="running")Tone.start();return}
-    if(this.cargando)return;this.cargando=true;
-    try{await cargaLib("tone@14.8.49/build/Tone.js","sha384-c6Uo4N9c3SOEigMVzP6IshUG1wQ5uMp3xeoQFiHWAQ86joWdgyajkvopySyKy/Z6");await Tone.start();this.arma();this.listo=true;this.silencio(!this.on)}
-    catch(e){console.warn("Sin sonido:",e.message);this.cargando=false}
+    this.despierta();if(this.listo||this.cargando)return;this.cargando=true;
+    try{await cargaLib("tone@14.8.49/build/Tone.js","sha384-c6Uo4N9c3SOEigMVzP6IshUG1wQ5uMp3xeoQFiHWAQ86joWdgyajkvopySyKy/Z6");this.arma();this.listo=true;this.silencio(!this.on);this.despierta()}
+    catch(e){console.warn("Sin sonido:",e.message)}
+    this.cargando=false;
   },
+  /* El navegador solo deja sonar tras un gesto completo (al levantar el dedo) y puede volver a dormir el sonido.
+     Nunca se espera la respuesta: si aún no hay permiso, quedaría pendiente para siempre. Se reintenta en cada gesto. */
+  despierta(){if(window.Tone&&Tone.context.state!=="running")try{Promise.resolve(Tone.context.resume()).catch(()=>{})}catch(e){}},
   silencio(m){this.on=!m;if(this.listo)Tone.Destination.mute=m},
   arma(){
     const M=this.M=new Tone.Gain(.5).toDestination(),F=this.F=new Tone.Gain(.8).toDestination();
@@ -1280,15 +1283,19 @@ const Son={on:true,listo:false,cargando:false,mus:null,
     S.camp=new Tone.PolySynth(Tone.Synth,{oscillator:{type:"triangle"},envelope:{attack:.004,decay:.18,sustain:.12,release:.25}}).connect(F);S.camp.volume.value=-10;
     S.guau=new Tone.Synth({oscillator:{type:"sawtooth"},envelope:{attack:.006,decay:.09,sustain:0,release:.03}}).connect(new Tone.Filter(1100,"bandpass").connect(F));S.guau.volume.value=-9;
   },
-  /* La banda se graba una sola vez en memoria y luego se reproduce: suena llena y casi no gasta procesador en el celular.
+  /* La banda ya viene grabada (vacas_locas_lib/*.mp3, hecha con Papayera). Si falta el archivo, se fabrica aquí mismo.
      En el menú alternan fandango y porro; en la partida suena «Candela», el frenético. */
   listas:{menu:["fandango","porro"],juego:["candela"]},pistas:{},amb:"menu",turno:0,
   async toca(){
-    for(let k=0;k<3;k++){ // primero lo que hace falta ya; lo demás, con calma
+    for(let k=0;k<4;k++){ // primero lo que hace falta ya; lo demás, con calma
       const f=[...this.listas[this.amb],...this.listas.juego,...this.listas.menu].find(n=>!(n in this.pistas));if(!f)break;this.pistas[f]=null;
-      try{const p=new Tone.Player(new Tone.ToneAudioBuffer(await Papayera.graba(f))).connect(this.M);p.fadeOut=.12;this.pistas[f]=p;if(!this.mus||(this.listas[this.amb].includes(f)&&!this.listas[this.amb].includes(this.suena)))this.sigue()}catch(e){console.warn("Sin papayera:",e.message)}
+      try{const p=new Tone.Player(new Tone.ToneAudioBuffer(await this.pista(f))).connect(this.M);p.fadeOut=.12;this.pistas[f]=p;if(!this.mus||(this.listas[this.amb].includes(f)&&!this.listas[this.amb].includes(this.suena)))this.sigue()}catch(e){console.warn("Sin papayera:",e.message)}
       await new Promise(r=>setTimeout(r,1200));
     }
+  },
+  async pista(n){
+    try{const q=await fetch(`vacas_locas_lib/${n}.mp3`);if(!q.ok)throw 0;const d=await q.arrayBuffer();return await new Promise((ok,mal)=>{const p=Tone.context.rawContext.decodeAudioData(d,ok,mal);if(p&&p.then)p.then(ok,mal)})}
+    catch(e){return Papayera.graba(n)}
   },
   sigue(){
     const l=this.listas[this.amb].filter(n=>this.pistas[n]),n=l.length?l[this.turno++%l.length]:Object.keys(this.pistas).find(n=>this.pistas[n]);if(!n)return;
@@ -1877,7 +1884,7 @@ $("#inicia").onclick=()=>{const s=linea.sala,b=bots(4,4,.6),n=r=>s.jug.filter(j=
 addEventListener("pagehide",()=>{if(linea&&linea.sala)linea.cierra()});
 
 /* ---------- arranque ---------- */
-addEventListener("pointerdown",()=>{if(pref.sonido)Son.inicia()},{once:true});Son.on=pref.sonido;
+for(const e of ["pointerdown","pointerup","touchend","click","keydown"])addEventListener(e,()=>{if(pref.sonido)Son.inicia()},{capture:true,passive:true});Son.on=pref.sonido;
 function arranca(){
   escala();ponPad(pad);pintaSon();pinta();fondo();panel("hInicio");document.body.classList.add("listo");requestAnimationFrame(cuadro);
   // la franja legal del sitio va dentro del menú, no debajo del juego
