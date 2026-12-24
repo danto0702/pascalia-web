@@ -15,6 +15,8 @@
   function esPsi() { return App.st.admin || App.tieneRol("psicologo"); }
   function puedeGestionar() { return App.st.admin || App.tieneRol("lider") || App.tieneRol("psicologo"); }
   async function rpc(nombre, args) { var r = await App.sb.rpc(nombre, args || {}); if (r.error) { var e = new Error(App.msgError(r.error)); e.original = r.error; throw e; } return r.data; }
+  // Aclaración que acompaña la aplicación: la hace un profesional, con su propia sesión.
+  var AVISO_PROF = App.alerta("info", "La encuesta la aplica un profesional", "Debe aplicarla un psicólogo con licencia en seguridad y salud en el trabajo, que inicia sesión con su propia cuenta para incluir las respuestas. Ningún trabajador responde por su cuenta.");
   function pct(a, b) { return b ? Math.round(a * 100 / b) : 0; }
   function sugerirForma(cargo) {
     if (/^\s*(jef[ea]|coordinador|director|gerente|subgerente|supervisor|l[ií]der|profesional|t[eé]cnic|tecn[oó]log)/i.test(cargo || "")) return "A";
@@ -36,7 +38,7 @@
     if (!apps.length) h += '<div class="panel">' + App.vacio("Aún no hay aplicaciones", gest ? "Crea la primera: defines las fechas y a quiénes se les aplica. Después el psicólogo la aplica persona por persona." : "Cuando el líder o el psicólogo creen una aplicación aparecerá aquí.", gest ? '<button class="btn btn-primario" type="button" data-nuevo>' + App.icono("plus") + " Nueva aplicación</button>" : "") + "</div>";
     else h += '<div class="panel sin-pad"><div class="tabla-wrap"><table><thead><tr><th scope="col">Aplicación</th><th scope="col">Fechas</th><th scope="col">Cuestionarios</th><th scope="col">Estado</th><th scope="col"><span class="solo-lectores">Abrir</span></th></tr></thead><tbody>' +
       apps.map(function (a) { return '<tr><td><strong>' + esc(a.nombre) + '</strong><div class="sec peq">' + esc(a.periodo || "") + "</div></td><td>" + App.fecha(a.fecha_inicio) + " a " + App.fecha(a.fecha_cierre) + '</td><td>' + esc((a.cuestionarios || []).map(function (c) { return CUEST[c]; }).join(", ")) + "</td><td>" + chip(EST_APL, a.estado) + '</td><td><a class="btn btn-peq" href="#/psicosocial/' + esc(a.id) + '/avance">Abrir</a></td></tr>'; }).join("") + "</tbody></table></div></div>";
-    el.innerHTML = h;
+    el.innerHTML = h + AVISO_PROF;
     var nb = App.$("#b-nueva", el), nb2 = App.$("[data-nuevo]", el);
     [nb, nb2].forEach(function (b) { if (b) b.addEventListener("click", function () { formAplicacion(null, psis); }); });
   }
@@ -154,7 +156,9 @@
   // ---------------------------------------------------------------- aplicación por el profesional
   // El psicólogo lee cada pregunta y registra la respuesta, o pasa a la app un formato ya diligenciado en papel.
   async function tAsistida(el, a, partId) {
-    if (!esPsi()) { el.innerHTML = '<div class="panel">' + App.vacio("La batería la aplica el psicólogo", "La aplica persona por persona y registra las respuestas. Tú puedes ver cuántas personas van en la pestaña Avance.") + "</div>"; return; }
+    if (!App.tieneRol("psicologo")) { el.innerHTML = AVISO_PROF + '<div class="panel">' + App.vacio("Solo el psicólogo puede incluir respuestas", "Entra con su propia cuenta y aplica la batería persona por persona. Tú puedes ver cuántas personas van en la pestaña Avance.") + "</div>"; return; }
+    var ev = await App.q(App.sb.from("sgsst_psico_evaluadores").select("user_id").eq("user_id", App.st.user.id).maybeSingle());
+    if (!ev) { el.innerHTML = AVISO_PROF + '<div class="panel">' + App.vacio("Completa tus datos profesionales", "Antes de aplicar la batería registra tu tarjeta profesional y tu licencia. Quedan en los informes que firmes.", '<button class="btn btn-primario" type="button" id="b-ev">Completar mis datos</button>') + "</div>"; App.$("#b-ev", el).addEventListener("click", function () { App.psicoEvaluador(null); }); return; }
     var sb = App.sb, base = "#/psicosocial/" + a.id + "/asistida";
     if (partId) {
       var pt = await App.q(sb.from("sgsst_psico_participantes").select("id,estado,medio").eq("id", partId).eq("aplicacion_id", a.id).maybeSingle());
@@ -172,7 +176,7 @@
     // primero quien está en proceso, luego quien falta y al final quien ya terminó
     function turno(p) { return p.estado === "en_curso" || p.estado === "consentimiento" ? 0 : p.estado === "pendiente" ? 1 : 2; }
     parts.sort(function (x, y) { return turno(x) - turno(y) || String(cols2[x.colaborador_id] || "").localeCompare(String(cols2[y.colaborador_id] || ""), "es"); });
-    var h = '<div class="cab" style="margin-bottom:.75rem"><div><h2>Aplicar batería</h2><p class="sec peq" style="margin:.25rem 0 0">La aplicas a una persona a la vez: lees cada pregunta y registras lo que responde, o pasas un formato que ya diligenció en papel. Antes, la persona firma el consentimiento escrito.</p></div></div>';
+    var h = '<div class="cab" style="margin-bottom:.75rem"><div><h2>Aplicar batería</h2><p class="sec peq" style="margin:.25rem 0 0">La aplicas a una persona a la vez: lees cada pregunta y registras lo que responde, o pasas un formato que ya diligenció en papel. Antes, la persona firma el consentimiento escrito.</p></div></div>' + AVISO_PROF;
     if (a.estado !== "en_curso") h += App.alerta("info", a.estado === "borrador" ? "La aplicación aún no está en curso" : "La aplicación está cerrada", a.estado === "borrador" ? " Iníciala desde el encabezado para poder aplicar la batería." : "");
     h += parts.length ? '<div class="panel sin-pad"><div class="tabla-wrap"><table><thead><tr><th scope="col">Persona</th><th scope="col">Forma</th><th scope="col">Registro</th><th scope="col">Estado</th><th scope="col"><span class="solo-lectores">Acción</span></th></tr></thead><tbody>' + parts.map(function (p) {
       var fin = p.estado === "completo" || p.estado === "no_acepta" || p.estado === "vencido";
@@ -229,7 +233,7 @@
     var f = inf.estado === "firmado" ? inf.firmante : propios;
     var c = inf.contenido || {}, em = c.empresa || {}, ap = c.aplicacion || {}, av = c.avance || {}, rs = c.resultados || {};
     var h = '<article class="doc panel" aria-label="Informe psicosocial"><h1>Informe colectivo de factores de riesgo psicosocial</h1><p class="sec">' + esc(em.razon_social) + " · NIT " + esc(em.nit) + " · Generado el " + App.fechaHora(c.generado_en) + "</p>";
-    h += "<h2>1. Aplicación</h2><dl>" + [["Nombre", ap.nombre], ["Periodo", ap.periodo], ["Fechas", App.fecha(ap.fecha_inicio) + " a " + App.fecha(ap.fecha_cierre)], ["Cuestionarios", (ap.cuestionarios || []).map(function (x) { return CUEST[x]; }).join(", ")], ["Marco", "Resolución 2646 de 2008; Batería de instrumentos para la evaluación de factores de riesgo psicosocial (Ministerio de la Protección Social y Pontificia Universidad Javeriana, 2010)"]].map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1] || "—") + "</dd>"; }).join("") + "</dl>";
+    h += "<h2>1. Aplicación</h2><dl>" + [["Nombre", ap.nombre], ["Periodo", ap.periodo], ["Fechas", App.fecha(ap.fecha_inicio) + " a " + App.fecha(ap.fecha_cierre)], ["Cuestionarios", (ap.cuestionarios || []).map(function (x) { return CUEST[x]; }).join(", ")], ["Quién aplicó", "Un psicólogo, persona por persona, con su propia sesión en la plataforma"], ["Marco", "Resolución 2646 de 2008; Batería de instrumentos para la evaluación de factores de riesgo psicosocial (Ministerio de la Protección Social y Pontificia Universidad Javeriana, 2010)"]].map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1] || "—") + "</dd>"; }).join("") + "</dl>";
     h += "<h2>2. Participación</h2><p>" + esc(av.completo || 0) + " de " + esc(av.total || 0) + " personas completaron (" + pct(av.completo || 0, av.total || 0) + "%). Pendientes: " + esc(av.pendiente || 0) + "; en curso: " + esc((av.en_curso || 0) + (av.consentimiento || 0)) + "; sin terminar: " + esc(av.vencido || 0) + "; no aceptaron: " + esc(av.no_acepta || 0) + ".</p>";
     h += "<h2>3. Resultados por forma del cuestionario</h2>" + (rs.general && rs.general.length ? tablaAgregada(rs.general.map(function (r) { return Object.assign({}, r, { nombre: r.grupo + ": " + r.nombre }); })) : "<p>Aún no hay resultados calificados.</p>");
     h += "<h2>4. Dominios y totales por área</h2>" + (rs.por_area && rs.por_area.length ? tablaAgregada(rs.por_area.map(function (r) { return Object.assign({}, r, { nombre: r.grupo + ": " + r.nombre }); })) : "<p>Sin datos por área.</p>");

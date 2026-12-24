@@ -4,7 +4,7 @@
   var App = window.App, esc = App.esc;
   App.crud = async function (el, cfg) {
     var sb = App.sb, emp = App.empresaId(), escribe = cfg.escribe != null ? cfg.escribe : App.puedeEscribir();
-    var rows = [], ctx = {}, filtro = "", extra = null;
+    var fem = /(a|ción|dad)$/.test(cfg.singular.split(" ")[0]), rows = [], ctx = {}, filtro = "", extra = null;
     el.innerHTML = '<div class="cab"><div><h1>' + esc(cfg.titulo) + "</h1>" + (cfg.descripcion ? "<p>" + esc(cfg.descripcion) + "</p>" : "") + '</div><div class="acciones" id="acc-cab"></div></div><div id="cuerpo">' + App.skeleton(6) + "</div>";
     var cuerpo = App.$("#cuerpo", el), acc = App.$("#acc-cab", el);
     async function cargar() {
@@ -46,12 +46,12 @@
       var campos = [];
       for (var i = 0; i < cfg.campos.length; i++) { var c = Object.assign({}, cfg.campos[i]); if (c.opcionesFn) c.opciones = await c.opcionesFn(ctx); campos.push(c); }
       var cuerpoH = '<div class="form-rej">' + campos.map(function (c) { return App.campo({ id: c.k, etq: c.etq, tipo: c.tipo, valor: r ? (c.entrada ? c.entrada(r[c.k], r) : r[c.k]) : (c.defecto == null ? "" : c.defecto), opciones: c.opciones, req: c.req, ayuda: c.ayuda, ancho: c.ancho, attrs: c.attrs, vacio: c.vacio, sinVacio: c.sinVacio }); }).join("") + "</div>";
-      App.modal({ titulo: (r ? "Editar " : "Nuevo ") + cfg.singular, cuerpo: cuerpoH, alGuardar: async function (f) {
+      App.modal({ titulo: (r ? "Editar " : fem ? "Nueva " : "Nuevo ") + cfg.singular, cuerpo: cuerpoH, alGuardar: async function (f) {
         var old = App.$(".err-form", f); if (old) old.remove(); if (!App.validar(f)) return false;
         var d = App.leer(f); if (cfg.normalizar) d = cfg.normalizar(d, r);
         if (cfg.validar) { var m = cfg.validar(d); if (m) { App.errorForm(f, m); return false; } }
         if (r) await App.q(sb.from(cfg.tabla).update(d).eq("id", r.id)); else { d.empresa_id = emp; await App.q(sb.from(cfg.tabla).insert(d)); }
-        App.toast(r ? "Cambios guardados." : cfg.singular.charAt(0).toUpperCase() + cfg.singular.slice(1) + " agregado."); await recargar();
+        App.toast(r ? "Cambios guardados." : cfg.singular.charAt(0).toUpperCase() + cfg.singular.slice(1) + (fem ? " agregada." : " agregado.")); await recargar();
       } });
     }
     async function borrar(r) {
