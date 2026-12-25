@@ -1,0 +1,36 @@
+{
+  "name": "PascalPDF de PascalIA",
+  "short_name": "PascalPDF",
+  "description": "Abre, edita y firma tus PDF con firma electrónica, desde el navegador. Una herramienta de PascalIA.",
+  "lang": "es-CO",
+  "id": "/PascalPDF_Studio/",
+  "start_url": "/PascalPDF_Studio/",
+  "scope": "/PascalPDF_Studio/",
+  "display": "standalone",
+  "background_color": "#1F1F1F",
+  "theme_color": "#1F1F1F",
+  "categories": ["productivity", "business", "utilities"],
+  "icons": [
+    { "src": "/PascalPDF_Studio/img/logo-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/PascalPDF_Studio/img/logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/PascalPDF_Studio/img/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/PascalPDF_Studio/img/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [
+    {
+      "action": "/PascalPDF_Studio/",
+      "accept": {
+        "application/pdf": [".pdf"],
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+        "application/msword": [".doc"]
+      },
+      "launch_type": "single-client"
+    }
+  ],
+  "share_target": {
+    "action": "/PascalPDF_Studio/compartir",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "files": [{ "name": "archivo", "accept": ["application/pdf", ".pdf", ".docx", ".doc", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"] }] }
+  }
+}

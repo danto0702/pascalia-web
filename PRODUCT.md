@@ -41,6 +41,7 @@ Success for the site: a visitor from the primary audience understands what Cuent
   - `/mesaviva/`: MesaViva sales page with a plan configurator and a simulated demo in `/mesaviva/demo/`. The page states the product is in development.
   - `/pascal-web/`: Pascal Web, websites with maintenance for restaurants, bars and consultorios, with three example sites (`restaurante`, `bar`, `odontologia`) and published plans.
   - `/fanatikos/`: Fanátikos, management of amateur football championships, with a demo in `/fanatikos/demo/` (noindex; data stays in the browser). The page states it is in testing with one championship.
+  - PascalDent (management software for dental practices) has its sales page and app on its own address, https://pascaldent.pascalia.lat; the home page links to it and `/pascaldent/` only holds its logo. No price is published.
   - `/PascalPDF_Studio/`: PascalPDF Studio, a browser tool to edit and sign PDF, with accounts, an admin area, a third-party signing flow (`firmar/`) and its own política and términos.
   - `/PascalSign/`: Pascal Sign, an installable app (web manifest and service worker) to sign PDF from the phone; signatures and documents stay on the device.
   - `/pascal/`: teaser page for Pascal ("Muy pronto"), noindex and outside the sitemap until the official launch.

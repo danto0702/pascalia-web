@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="/PascalPDF_Studio/img/favicon-32.png" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="/PascalPDF_Studio/img/apple-touch-icon.png">
+    <link rel="manifest" href="/PascalPDF_Studio/manifest.webmanifest">
     <meta name="description" content="PascalPDF de PascalIA: abre tu PDF, corrige el texto, fírmalo y descárgalo listo, gratis y desde el navegador.">
     <meta property="og:title" content="PascalPDF · editar y firmar PDF">
     <meta property="og:description" content="Abre, edita y firma tus PDF desde el navegador. Una herramienta de PascalIA.">
@@ -288,7 +289,7 @@
             <div class="min-w-0">
                 <div class="flex items-center gap-2">
                     <span class="brand-word whitespace-nowrap font-extrabold text-sm md:text-base text-white">PascalPDF<span class="hidden sm:inline font-semibold text-zinc-300"> Studio</span></span>
-                    <a href="/" class="brand-word hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-400 hover:text-white" title="Ir a PascalIA"><img src="/flower.svg" width="13" height="13" alt="">de Pascal<b>IA</b></a>
+                    <a href="/" class="brand-word hidden sm:inline-flex items-center gap-1 shrink-0 whitespace-nowrap text-[11px] font-semibold text-zinc-400 hover:text-white" title="Ir a PascalIA"><img src="/flower.svg" width="13" height="13" alt=""><span style="white-space:nowrap">de Pascal<b>IA</b></span></a>
                 </div>
                 <p id="doc-title-display" class="text-[11px] text-zinc-400 truncate max-w-[130px] sm:max-w-xs">Documento nuevo</p>
             </div>
@@ -868,25 +869,8 @@
         // ============================================================================
         let deferredPrompt = null;
         (function initPWA() {
-            const manifest = {
-                name: "PascalPDF de PascalIA",
-                short_name: "PascalPDF",
-                description: "Abre, edita y firma tus PDF con firma electrónica, desde el navegador. Una herramienta de PascalIA.",
-                start_url: new URL("/PascalPDF_Studio/", location.href).href,
-                display: "standalone",
-                background_color: "#09090b",
-                theme_color: "#1F1F1F",
-                icons: [
-                    { src: new URL('/PascalPDF_Studio/img/logo-192.png', location.href).href, sizes: "192x192", type: "image/png" },
-                    { src: new URL('/PascalPDF_Studio/img/logo-512.png', location.href).href, sizes: "512x512", type: "image/png" },
-                    { src: new URL('/PascalPDF_Studio/img/maskable-512.png', location.href).href, sizes: "512x512", type: "image/png", purpose: "maskable" }
-                ]
-            };
-            const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-            const link = document.createElement('link');
-            link.rel = 'manifest';
-            link.href = URL.createObjectURL(manifestBlob);
-            document.head.appendChild(link);
+            // Manifiesto real (para instalarla como app y abrir PDF desde el sistema) y service worker
+            if ('serviceWorker' in navigator) navigator.serviceWorker.register('/PascalPDF_Studio/sw.js', { scope: '/PascalPDF_Studio/' }).catch(() => {});
 
             window.addEventListener('beforeinstallprompt', (e) => {
                 e.preventDefault();
@@ -3673,5 +3657,6 @@
         };
     })();
 </script>
+<script src="lector.js"></script>
 </body>
 </html>

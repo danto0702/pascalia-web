@@ -100,5 +100,36 @@
         if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); pedirPermiso(); window.exportAndDownloadPDF(); }
     });
 
+    // Abierto desde el sistema («Abrir con PascalPDF» o app predeterminada): llega el archivo con acceso
+    // para guardar encima. Abierto desde «Compartir» (Android): llega una copia.
+    const alAbrir = async (fn) => { if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true })); setTimeout(fn, 400); };
+    if ('launchQueue' in window) {
+        window.launchQueue.setConsumer((params) => {
+            const h = params.files && params.files[0];
+            if (!h) return;
+            alAbrir(async () => {
+                try {
+                    const f = await h.getFile();
+                    pendiente = /\.pdf$/i.test(f.name) && h.createWritable ? h : null;
+                    await window.importPDFFile(f, false);
+                } catch (e) { showToast('No se pudo abrir el archivo.', 'rose'); }
+            });
+        });
+    }
+    if (new URLSearchParams(location.search).get('compartido')) {
+        history.replaceState(null, '', '/PascalPDF_Studio/');
+        alAbrir(async () => {
+            try {
+                const c = await caches.open('pascalpdf-compartido');
+                const r = await c.match('/PascalPDF_Studio/_compartido');
+                if (!r) return;
+                const nombre = decodeURIComponent(r.headers.get('X-Nombre') || 'Documento.pdf');
+                const blob = await r.blob();
+                await c.delete('/PascalPDF_Studio/_compartido');
+                await window.importPDFFile(new File([blob], nombre, { type: blob.type || 'application/pdf' }), false);
+            } catch (e) { showToast('No se pudo abrir el documento compartido.', 'rose'); }
+        });
+    }
+
     window.PascalGuardar = { get archivo() { return actual.handle ? actual.handle.name : null; } };
 })();
