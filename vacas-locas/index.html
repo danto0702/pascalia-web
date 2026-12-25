@@ -6,6 +6,14 @@
 <meta name="claude:search" content="Juego 3D de acción en el navegador sobre la tradición de las vacas locas en las fiestas de Ábrego, Norte de Santander. Se juega solo contra bots o en línea hasta 4 contra 4: las Vacas Locas lanzan cucaracheros y embisten; los Espectadores recogen premios y torean con ruana. Noche de feria con parque, iglesia, faroles y papayera. Arcade party game, tercera persona, celular y computador.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="description" content="Fiesta de fuego en el parque de Ábrego: juega como Vaca Loca o Espectador, solo contra bots o en línea hasta 4 contra 4.">
+<link rel="canonical" href="https://pascalia.lat/vacas-locas/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_CO">
+<meta property="og:url" content="https://pascalia.lat/vacas-locas/">
+<meta property="og:title" content="Vacas Locas Ábrego 3D">
+<meta property="og:description" content="Fiesta de fuego en el parque de Ábrego: juega solo o en línea hasta 4 contra 4, gratis y sin instalar nada.">
+<meta property="og:image" content="https://pascalia.lat/vacas-locas/portada.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1b1233">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M8 14c0 14 8 18 14 18M56 14c0 14-8 18-14 18' fill='none' stroke='%23f6b81a' stroke-width='8' stroke-linecap='round'/%3E%3Cpath d='M16 26h32l-4 26H20z' fill='%23fff'/%3E%3Cellipse cx='32' cy='52' rx='14' ry='9' fill='%23f49aa6'/%3E%3Ccircle cx='25' cy='36' r='3.5'/%3E%3Ccircle cx='39' cy='36' r='3.5'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1804,8 +1812,10 @@ function cuadro(n){
 let sinGL=false,tGL=0;
 lz.addEventListener("webglcontextlost",e=>{e.preventDefault();sinGL=true;lz.style.visibility="hidden";guarda.pon({graficos:"suaves"});tGL=setTimeout(()=>{$("#sinGraf").hidden=false},2500)});
 lz.addEventListener("webglcontextrestored",()=>{clearTimeout(tGL);$("#sinGraf").hidden=true;calidad=0;ligero=2;escala();if(mundo&&SUAVE){mundo.cola=mundo.g.children.filter(o=>o.visible);for(const o of mundo.cola)o.visible=false}setTimeout(()=>{sinGL=false;ant=performance.now();lz.style.visibility=""},400)});
-$("#recarga").onclick=()=>location.reload();
-$("#graf").textContent="Gráficos: "+(SUAVE?"suaves":"altos");$("#graf").onclick=()=>{guarda.pon({graficos:SUAVE?"altos":"suaves"});location.reload()};
+// si no hay permiso para guardar preferencias, la elección viaja en la dirección
+const reabre=g=>{guarda.pon({graficos:g});if(guarda.lee().graficos===g&&!/[?&]graficos=/.test(location.search))return location.reload();const u=new URL(location.href);u.searchParams.set("graficos",g);location.replace(u)};
+$("#recarga").onclick=()=>reabre("suaves");
+$("#graf").textContent="Gráficos: "+(SUAVE?"suaves":"altos");$("#graf").onclick=()=>reabre(SUAVE?"altos":"suaves");
 // el anfitrión sigue simulando aunque su pestaña quede en segundo plano
 try{const w=new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),50)"])));w.onmessage=()=>{if(document.hidden&&modo!=="menu"&&modo!=="solo"&&S0){const n=performance.now(),d=(n-ant)/1000;if(d>.04){ant=n;avanza(Math.min(.25,d))}}}}catch(e){}
 document.addEventListener("visibilitychange",()=>{if(document.hidden){tec.clear();if(modo==="solo"&&S0&&S0.fase!=="fin")abrePausa()}});
