@@ -1269,19 +1269,33 @@ class Fuegos{
    4. SONIDO PROCEDURAL (Tone.js). Se descarga con el primer toque.
    ============================================================ */
 const Son={on:true,listo:false,cargando:false,mus:null,
-  async inicia(){
-    this.despierta();if(this.listo||this.cargando)return;this.cargando=true;
-    try{await cargaLib("tone@14.8.49/build/Tone.js","sha384-c6Uo4N9c3SOEigMVzP6IshUG1wQ5uMp3xeoQFiHWAQ86joWdgyajkvopySyKy/Z6");this.arma();this.listo=true;this.silencio(!this.on);this.despierta()}
-    catch(e){console.warn("Sin sonido:",e.message)}
-    this.cargando=false;
+  gesto:false,
+  /* Se llama en cada gesto. El iPhone solo da permiso dentro del propio gesto: por eso Tone ya debe estar cargado (prepara) y aquí no se espera nada. */
+  inicia(){
+    this.gesto=true;this.despierta();
+    if(this.listo){if(!this.tocando){this.tocando=true;this.toca()}return Promise.resolve()}
+    return this.prepara().then(()=>{if(!this.listo)return;this.despierta();if(!this.tocando){this.tocando=true;this.toca()}});
   },
-  /* El navegador solo deja sonar tras un gesto completo (al levantar el dedo) y puede volver a dormir el sonido.
-     Nunca se espera la respuesta: si aún no hay permiso, quedaría pendiente para siempre. Se reintenta en cada gesto. */
-  despierta(){if(window.Tone&&Tone.context.state!=="running")try{Promise.resolve(Tone.context.resume()).catch(()=>{})}catch(e){}},
-  silencio(m){this.on=!m;if(this.listo)Tone.Destination.mute=m},
+  prepara(){return this.pre||(this.pre=(async()=>{
+    try{await cargaLib("tone@14.8.49/build/Tone.js","sha384-c6Uo4N9c3SOEigMVzP6IshUG1wQ5uMp3xeoQFiHWAQ86joWdgyajkvopySyKy/Z6");this.arma();this.listo=true;this.silencio(!this.on)}
+    catch(e){console.warn("Sin sonido:",e.message);this.pre=null}})())},
+  /* El navegador puede volver a dormir el sonido (llamada, otra app); se reintenta en cada gesto y nunca se espera la respuesta. */
+  despierta(){
+    this.sesion();if(window.Tone&&Tone.context.state!=="running")try{Promise.resolve(Tone.context.resume()).catch(()=>{})}catch(e){}},
+  /* En iPhone el interruptor de silencio apaga el audio web. Se pide sesión de reproducción, como la de un video;
+     en iOS anteriores se logra igual con un audio mudo en bucle. El botón de sonido del juego sigue mandando. */
+  sesion(){
+    if(!this.on)return;try{if(navigator.audioSession){if(navigator.audioSession.type!=="playback")navigator.audioSession.type="playback";return}}catch(e){}
+    if(!/iP(hone|ad|od)/.test(navigator.userAgent)&&!(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))return;
+    if(!this.mudo){const n=4000,v=new DataView(new ArrayBuffer(44+n)),t=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));t(0,"RIFF");v.setUint32(4,36+n,true);t(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);t(36,"data");v.setUint32(40,n,true);for(let i=0;i<n;i++)v.setUint8(44+i,128);
+      const a=this.mudo=document.createElement("audio");a.loop=true;a.setAttribute("playsinline","");a.src=URL.createObjectURL(new Blob([v.buffer],{type:"audio/wav"}))}
+    if(this.mudo.paused){const q=this.mudo.play();if(q)q.catch(()=>{})}},
+  /* al salir de la página no debe quedar música sonando */
+  oculta(x){
+    if(x){if(this.mudo)this.mudo.pause();if(this.listo)try{Tone.context.rawContext.suspend().catch(()=>{})}catch(e){}}else if(this.gesto&&this.on)this.despierta()},
+  silencio(m){this.on=!m;if(this.listo)Tone.Destination.mute=m;if(m&&this.mudo)this.mudo.pause()},
   arma(){
     const M=this.M=new Tone.Gain(.5).toDestination(),F=this.F=new Tone.Gain(.8).toDestination();
-    this.toca();
     // efectos
     const S=this.S={};
     S.silb=new Tone.Synth({oscillator:{type:"sine"},envelope:{attack:.005,decay:.25,sustain:.1,release:.1}}).connect(F);S.silb.volume.value=-13;
@@ -1818,7 +1832,7 @@ $("#recarga").onclick=()=>reabre("suaves");
 $("#graf").textContent="Gráficos: "+(SUAVE?"suaves":"altos");$("#graf").onclick=()=>reabre(SUAVE?"altos":"suaves");
 // el anfitrión sigue simulando aunque su pestaña quede en segundo plano
 try{const w=new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),50)"])));w.onmessage=()=>{if(document.hidden&&modo!=="menu"&&modo!=="solo"&&S0){const n=performance.now(),d=(n-ant)/1000;if(d>.04){ant=n;avanza(Math.min(.25,d))}}}}catch(e){}
-document.addEventListener("visibilitychange",()=>{if(document.hidden){tec.clear();if(modo==="solo"&&S0&&S0.fase!=="fin")abrePausa()}});
+document.addEventListener("visibilitychange",()=>{Son.oculta(document.hidden);if(document.hidden){tec.clear();if(modo==="solo"&&S0&&S0.fase!=="fin")abrePausa()}});
 
 /* ---------- menús ---------- */
 function aviso(t){const d=document.createElement("div");d.textContent=t;$("#avisos").append(d);setTimeout(()=>d.classList.add("va"),3400);setTimeout(()=>d.remove(),3800)}
@@ -1894,7 +1908,7 @@ $("#inicia").onclick=()=>{const s=linea.sala,b=bots(4,4,.6),n=r=>s.jug.filter(j=
 addEventListener("pagehide",()=>{if(linea&&linea.sala)linea.cierra()});
 
 /* ---------- arranque ---------- */
-for(const e of ["pointerdown","pointerup","touchend","click","keydown"])addEventListener(e,()=>{if(pref.sonido)Son.inicia()},{capture:true,passive:true});Son.on=pref.sonido;
+for(const e of ["pointerdown","pointerup","touchend","click","keydown"])addEventListener(e,()=>{if(pref.sonido)Son.inicia()},{capture:true,passive:true});Son.on=pref.sonido;if(pref.sonido)setTimeout(()=>Son.prepara(),900);
 function arranca(){
   escala();ponPad(pad);pintaSon();pinta();fondo();panel("hInicio");document.body.classList.add("listo");requestAnimationFrame(cuadro);
   // la franja legal del sitio va dentro del menú, no debajo del juego
