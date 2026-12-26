@@ -214,7 +214,7 @@ addEventListener("error",()=>{if(!document.body.classList.contains("listo"))docu
    Corre igual en solitario, en el anfitrión en línea y en pruebas.
    ============================================================ */
 const ANCHO=2000, ALTO=1600, TAU=Math.PI*2;
-const DUR=120, R_JUG=24;
+const DUR=120, R_JUG=24, R_PASO=11; // R_JUG: alcance para quemar y torear, y distancia a las fachadas; R_PASO: ancho real del cuerpo al rodear objetos
 const lim=(v,a,b)=>v<a?a:v>b?b:v;
 const difAng=(a,b)=>{let d=(b-a)%TAU;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;return d};
 const azar=(a,b)=>a+Math.random()*(b-a);
@@ -240,7 +240,7 @@ const PREMIOS=[
 const MAPAS={
   /* Trazado sacado de la vista satelital: el cuadro de fachada a fachada mide 1400×1400
      (≈1,55 unidades por píxel de la foto); norte arriba. */
-  parque:{id:"parque",nombre:"Parque Principal",lugar:"Guillermo Quintero Calderón",densidad:1.2,lim:[300,100,1700,1500],
+  parque:{id:"parque",nombre:"Parque Principal",lugar:"Guillermo Quintero Calderón",densidad:1.2,ritmoV:.91,lim:[300,100,1700,1500],
     plaza:{borde:[[490,232],[1605,232],[1605,1410],[505,1410],[452,1396],[414,1362],[396,1318],[393,1270],[393,325]],jardin:[500,330,1500,1290],centro:[1000,815,178],
       sendas:[[1000,310],[470,300],[1530,300],[1540,965],[1540,1310],[975,1310],[770,1045],[470,830]],
       llano:[[500,872],[618,850],[794,1050],[808,1320],[500,1320]]},
@@ -251,29 +251,29 @@ const MAPAS={
       {k:"casita",x:1420,y:760,w:96,h:84},
       {k:"papayera",x:645,y:850},
       {k:"letrero",x:1130,y:1330,w:330,h:26},
-      ...[[592,275],[443,365],[439,589],[433,712],[925,285],[1215,1392],[1139,284]].map(([x,y])=>({k:"guayacan",x,y,r:24})),
-      ...[[864,400],[570,485],[639,624],[773,912],[907,1061],[909,1236],[1277,410],[1194,470],[820,530],[1340,595],[1357,838],[1288,948],[1425,1053],[1129,1157],[1304,1190]].map(([x,y])=>({k:"arbol",x,y,r:16,p:1})),
+      ...[[592,275],[443,365],[439,589],[433,712],[925,285],[1215,1395],[1139,284]].map(([x,y])=>({k:"guayacan",x,y,r:24})),
+      ...[[864,400],[570,485],[639,624],[773,912],[907,1061],[909,1236],[1277,410],[1194,470],[820,530],[1340,595],[1357,838],[1288,948],[1425,1053],[1129,1157],[1304,1190]].map(([x,y])=>({k:"arbol",x,y,r:11,p:1})),
       ...[[453,834],[446,974],[433,1085],[621,1362],[761,1362],[880,1362],[1399,284],[1528,310],[1560,500],[1553,660],[1553,1190]].map(([x,y],i)=>({k:"arbol",x,y,r:28,m:i%3===1?1:0})),
-      {k:"plateada",x:1248,y:752,r:20},{k:"plateada",x:1330,y:712,r:20},{k:"plateada",x:1265,y:835,r:20},
+      {k:"plateada",x:1248,y:752,r:20},{k:"plateada",x:1322,y:706,r:20},{k:"plateada",x:1265,y:835,r:20},
       {k:"bolo",x:562,y:930,r:26},{k:"bolo",x:560,y:1010,r:26},{k:"jardinera",x:655,y:1050,w:74,h:34},
       ...[[640,345],[860,345],[1140,345],[1360,345]].map(([x,y])=>({k:"seto",x,y,an:140,al:22})),{k:"seto",x:870,y:1278,an:120,al:22},{k:"seto",x:1110,y:1278,an:140,al:22},{k:"seto",x:1310,y:1278,an:120,al:22},
       ...[[1488,460],[1488,740],[1488,1110],[512,455],[512,650]].map(([x,y])=>({k:"seto",x,y,an:22,al:140})),
-      ...[[815,735],[1185,735],[1172,945],[828,945],[500,262],[1040,262],[1590,262],[1585,585],[1585,900],[1585,1270],[1420,1395],[975,1390],[690,1390],[410,640],[410,900],[425,1190]].map(([x,y])=>({k:"farol",x,y,r:9})),
-      {k:"banca",x:750,y:330,w:62,h:22},{k:"banca",x:1250,y:330,w:62,h:22},{k:"banca",x:1503,y:600,w:22,h:84},{k:"banca",x:1503,y:1000,w:22,h:62},{k:"banca",x:497,y:552,w:22,h:62},{k:"banca",x:1208,y:1296,w:62,h:22},{k:"banca",x:770,y:1180,w:22,h:84},
+      ...[[815,735],[1185,735],[1172,945],[828,945],[500,262],[1040,262],[1590,262],[1585,585],[1585,900],[1585,1270],[1420,1395],[975,1390],[690,1390],[407,645],[425,900],[425,1190]].map(([x,y])=>({k:"farol",x,y,r:9})),
+      {k:"banca",x:750,y:330,w:62,h:22},{k:"banca",x:1250,y:330,w:62,h:22},{k:"banca",x:1503,y:580,w:22,h:84},{k:"banca",x:1503,y:1000,w:22,h:62},{k:"banca",x:500,y:546,w:22,h:62},{k:"banca",x:1208,y:1302,w:62,h:22},{k:"banca",x:770,y:1180,w:22,h:84},
       {k:"carrito",x:1070,y:1430,r:34,t:"EMPANADAS",c:"#e2352b"},{k:"carrito",x:1590,y:750,r:34,t:"GORRAS",c:"#2f5fd0"},{k:"carrito",x:1480,y:236,r:34,t:"FRUTAS",c:"#f6b81a"},{k:"carrito",x:700,y:240,r:34,t:"JUGOS",c:"#16a79a"},
       {k:"puesto",x:1262,y:138,w:110,h:52,t:"COMIDAS",c:"#d6322a"},
-      {k:"motos",x:1614,y:400,w:44,h:170},{k:"motos",x:1614,y:1080,w:44,h:200},{k:"motos",x:400,y:475,w:44,h:110},{k:"motos",x:815,y:1410,w:170,h:44},
-      {k:"carro",x:384,y:780,w:40,h:92,c:"#f0c419",c2:"#d8531f"},{k:"carro",x:384,y:925,w:40,h:92,c:"#6fbf2e"},{k:"carro",x:1000,y:222,w:92,h:40,c:"#8a1f2a"},{k:"carro",x:560,y:1414,w:92,h:40,c:"#b9c3cc"},
+      {k:"motos",x:1631,y:388,w:44,h:170},{k:"motos",x:1630,y:1080,w:44,h:200},{k:"motos",x:400,y:475,w:44,h:110},{k:"motos",x:815,y:1410,w:170,h:44},
+      {k:"carro",x:367,y:780,w:40,h:92,c:"#f0c419",c2:"#d8531f"},{k:"carro",x:367,y:925,w:40,h:92,c:"#6fbf2e"},{k:"carro",x:1000,y:206,w:92,h:40,c:"#8a1f2a"},{k:"carro",x:538,y:1424,w:92,h:40,c:"#b9c3cc"},
       {k:"buseta",x:331,y:1360,w:62,h:140},{k:"buseta",x:1330,y:1470,w:140,h:58}
     ]},
-  calle:{id:"calle",nombre:"Calle Real",lugar:"Noche de feria",densidad:3.8,lim:[80,470,1920,1130],plaza:null,
+  calle:{id:"calle",nombre:"Calle Real",lugar:"Noche de feria",densidad:3.8,ritmoV:1.025,lim:[80,470,1920,1130],plaza:null,
     vacas:[[160,640],[1840,960],[160,960],[1840,640]],esp:[[900,700],[1100,700],[900,900],[1100,900]],
     items:[
       {k:"puesto",x:420,y:800,w:130,h:76,t:"BUÑUELOS",c:"#f6b81a"},{k:"puesto",x:1580,y:800,w:130,h:76,t:"TIRO AL BLANCO",c:"#16a79a"},
       {k:"puesto",x:760,y:600,w:130,h:70,t:"MAZORCAS",c:"#e2352b"},{k:"puesto",x:1240,y:1000,w:130,h:70,t:"SOMBREROS",c:"#7a4fd0"},
       {k:"carrito",x:1000,y:800,r:38,t:"FRUTAS",c:"#e2352b"},{k:"carrito",x:560,y:1000,r:36,t:"JUGOS",c:"#16a79a"},{k:"carrito",x:1440,y:600,r:36,t:"GORRAS",c:"#f6b81a"},
       ...[180,520,860,1200,1540,1840].flatMap(x=>[{k:"poste",x,y:495,r:12},{k:"poste",x:x-40,y:1105,r:12}]),
-      {k:"motos",x:1700,y:1090,w:200,h:44},{k:"motos",x:290,y:510,w:150,h:44},
+      {k:"motos",x:1700,y:1090,w:200,h:44},{k:"motos",x:295,y:510,w:150,h:44},
       {k:"palma",x:1000,y:530,r:22},{k:"palma",x:1000,y:1070,r:22}
     ]}
 };
@@ -285,7 +285,7 @@ function cerca(m,x,y){
   return m._c[lim(Math.floor(y/100),0,ALTO/100-1)*ANCHO/100+lim(Math.floor(x/100),0,ANCHO/100-1)];
 }
 /* Saca un círculo de los obstáculos. Devuelve la normal del último choque o null. */
-function chocar(m,o,r){
+function chocar(m,o,r,b=r){
   let n=null;
   for(const i of cerca(m,o.x,o.y)){
     if(i.r){const dx=o.x-i.x,dy=o.y-i.y,R=i.r+r,d2=dx*dx+dy*dy;
@@ -297,12 +297,12 @@ function chocar(m,o,r){
           if(a<b){n=[Math.sign(o.x-i.x)||1,0];o.x=i.x+n[0]*(hx+r)}else{n=[0,Math.sign(o.y-i.y)||1];o.y=i.y+n[1]*(hy+r)}}}}
   }
   const L=m.lim;
-  if(o.x<L[0]+r){o.x=L[0]+r;n=[1,0]}else if(o.x>L[2]-r){o.x=L[2]-r;n=[-1,0]}
-  if(o.y<L[1]+r){o.y=L[1]+r;n=[0,1]}else if(o.y>L[3]-r){o.y=L[3]-r;n=[0,-1]}
+  if(o.x<L[0]+b){o.x=L[0]+b;n=[1,0]}else if(o.x>L[2]-b){o.x=L[2]-b;n=[-1,0]}
+  if(o.y<L[1]+b){o.y=L[1]+b;n=[0,1]}else if(o.y>L[3]-b){o.y=L[3]-b;n=[0,-1]}
   return n;
 }
-function solido(m,x,y,r){
-  const L=m.lim;if(x<L[0]+r||x>L[2]-r||y<L[1]+r||y>L[3]-r)return true;
+function solido(m,x,y,r,b=r){
+  const L=m.lim;if(x<L[0]+b||x>L[2]-b||y<L[1]+b||y>L[3]-b)return true;
   for(const i of cerca(m,x,y)){
     if(i.r){if((x-i.x)**2+(y-i.y)**2<(i.r+r)**2)return true}
     else if(i.w){const dx=x-lim(x,i.x-i.w/2,i.x+i.w/2),dy=y-lim(y,i.y-i.h/2,i.y+i.h/2);if(dx*dx+dy*dy<r*r)return true}
@@ -313,14 +313,14 @@ function solido(m,x,y,r){
 const LADO=25;
 function rejilla(m){
   if(m._r)return m._r;const L=m.lim,W=Math.floor((L[2]-L[0])/LADO),H=Math.floor((L[3]-L[1])/LADO),N=W*H,lib=new Uint8Array(N);
-  for(let j=0;j<H;j++)for(let i=0;i<W;i++)lib[j*W+i]=solido(m,L[0]+(i+.5)*LADO,L[1]+(j+.5)*LADO,R_JUG+.5)?0:1;
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++)lib[j*W+i]=solido(m,L[0]+(i+.5)*LADO,L[1]+(j+.5)*LADO,R_PASO+1.5,R_JUG+.5)?0:1;
   const R={W,H,lib,memo:new Map,
     celda(x,y){const i=lim(Math.floor((x-L[0])/LADO),0,W-1),j=lim(Math.floor((y-L[1])/LADO),0,H-1);if(lib[j*W+i])return j*W+i;
       let q=-1,md=1e9;for(let b=-3;b<=3;b++)for(let a=-3;a<=3;a++){const u=i+a,v=j+b;if(u<0||v<0||u>=W||v>=H||!lib[v*W+u])continue;const d=Math.hypot(L[0]+(u+.5)*LADO-x,L[1]+(v+.5)*LADO-y);if(d<md){md=d;q=v*W+u}}return q},
     campo(c){let d=R.memo.get(c);if(d)return d;d=new Uint16Array(N).fill(65535);if(c<0)return d;d[c]=0;const q=[c];
       for(let k=0;k<q.length;k++){const o=q[k],i=o%W,e=d[o]+1;for(const n of [i?o-1:-1,i<W-1?o+1:-1,o-W,o+W])if(n>=0&&n<N&&lib[n]&&d[n]>e){d[n]=e;q.push(n)}}
       if(R.memo.size>90)R.memo.delete(R.memo.keys().next().value);R.memo.set(c,d);return d},
-    libre(x,y,X,Y,r=R_JUG-3){const d=Math.hypot(X-x,Y-y),n=Math.ceil(d/20);for(let k=1;k<n;k++)if(solido(m,x+(X-x)*k/n,y+(Y-y)*k/n,r))return false;return true},
+    libre(x,y,X,Y,r=R_PASO+1){const d=Math.hypot(X-x,Y-y),n=Math.ceil(d/20);for(let k=1;k<n;k++)if(solido(m,x+(X-x)*k/n,y+(Y-y)*k/n,r,R_JUG-3))return false;return true},
     /* rumbo para ir de un punto a otro rodeando obstáculos */
     hacia(x,y,X,Y){
       if(R.libre(x,y,X,Y))return Math.atan2(Y-y,X-x);
@@ -339,7 +339,7 @@ function mover(m,p,dt){
     if(l>.2)p.dir+=lim(difAng(p.dir,Math.atan2(my,mx)),-3.2*dt,3.2*dt);
     p.vx=Math.cos(p.dir)*v;p.vy=Math.sin(p.dir)*v;
   }else{
-    let v=vaca?BAL.velVaca:BAL.velEsp;
+    let v=vaca?BAL.velVaca*(m.ritmoV||1):BAL.velEsp;
     if(p.boost>0)v*=BAL.empujeBunuelo;
     if(p.atur>0)v*=.45;
     const k=1-Math.exp(-BAL.acel*dt);
@@ -347,7 +347,7 @@ function mover(m,p,dt){
     if(l>.12)p.dir+=difAng(p.dir,Math.atan2(my,mx))*(1-Math.exp(-14*dt));
   }
   p.x+=p.vx*dt;p.y+=p.vy*dt;
-  chocar(m,p,R_JUG);
+  chocar(m,p,R_PASO,R_JUG);
 }
 
 class Sim{
@@ -495,14 +495,14 @@ class Sim{
     if((d.ladra-=dt)<=0){d.ladra=azar(1.1,3);if(m<260)this.ev("guau",{x:d.x,y:d.y})}
   }
   /* Dirección libre más parecida a la deseada (mira tres distancias en 16 rumbos). */
-  rumbo(p,a,r=R_JUG+4,peligro){
+  rumbo(p,a,r=R_PASO+4,peligro){
     let mejor=a,mp=-1e9;
     for(let i=0;i<16;i++){
       const o=a+(i%2?1:-1)*Math.ceil(i/2)*TAU/16,cx=Math.cos(o),cy=Math.sin(o);
       let s=Math.cos(o-a)*1.0;
-      if(solido(this.m,p.x+cx*42,p.y+cy*42,r))s-=3;
-      else if(solido(this.m,p.x+cx*95,p.y+cy*95,r))s-=.9;
-      else if(solido(this.m,p.x+cx*165,p.y+cy*165,r))s-=.25;
+      if(solido(this.m,p.x+cx*42,p.y+cy*42,r,R_JUG-1))s-=3;
+      else if(solido(this.m,p.x+cx*95,p.y+cy*95,r,R_JUG-1))s-=.9;
+      else if(solido(this.m,p.x+cx*165,p.y+cy*165,r,R_JUG-1))s-=.25;
       if(peligro)s-=peligro(p.x+cx*110,p.y+cy*110);
       if(s>mp){mp=s;mejor=o}
     }
@@ -525,7 +525,7 @@ class Sim{
       if(!t){p.mx=p.my=0;return}
       b.meta=t.id;
       const d=Math.hypot(t.x-p.x,t.y-p.y),ad=Math.min(.7,d/420),tx=t.x+t.vx*ad,ty=t.y+t.vy*ad;
-      const a=this.rumbo(p,rejilla(this.m).hacia(p.x,p.y,tx,ty)+des,R_JUG-1);
+      const a=this.rumbo(p,rejilla(this.m).hacia(p.x,p.y,tx,ty)+des,R_PASO+3);
       p.mx=Math.cos(a);p.my=Math.sin(a);p.asist=0;
       const f=d/BAL.cuca.vel*.9,ap=Math.atan2(t.y+t.vy*f-p.y,t.x+t.vx*f-p.x);
       if(p.cd1<=0&&d<440&&t.invul<=.2&&Math.abs(difAng(p.dir,ap))<.5&&this.ve(p,t)&&Math.random()<.1+.3*p.nivel){
@@ -540,7 +540,7 @@ class Sim{
       for(const o of this.g){const c=dc[R.celda(o.x,o.y)],d=Math.max(Math.hypot(o.x-p.x,o.y-p.y),c*LADO*.8),h=cerca<420?R.hacia(p.x,p.y,o.x,o.y):0;let s=(PREMIOS[o.k].pts+14)/(d+130)*100-miedo(o.x,o.y)*9-(cerca<420?miedo(p.x+Math.cos(h)*130,p.y+Math.sin(h)*130)*7:0);
         if(o.id===b.meta)s*=1.25;for(const q of this.j)if(q!==p&&q._b.meta===o.id&&q.rol==="e")s*=.6;if(s>m){m=s;g=o}}
       let a=b.ang;if(g){b.meta=g.id;a=rejilla(this.m).hacia(p.x,p.y,g.x,g.y)}
-      a=this.rumbo(p,a+des,R_JUG-1,miedo);b.ang=a;p.mx=Math.cos(a);p.my=Math.sin(a);
+      a=this.rumbo(p,a+des,R_PASO+3,miedo);b.ang=a;p.mx=Math.cos(a);p.my=Math.sin(a);
       if(p.cd1<=0&&p.invul<=0){
         let ya=vs.some(v=>Math.hypot(v.x-p.x,v.y-p.y)<(v.dash>0?135:78));
         for(const c of this.c){const dx=p.x-c.x,dy=p.y-c.y,d=Math.hypot(dx,dy);if(d<130&&(Math.cos(c.a)*dx+Math.sin(c.a)*dy)/d>.75)ya=true}
@@ -1265,7 +1265,7 @@ class Mundo{
     // guirnaldas: del pórtico a los faroles del ruedo y de ahí a los de los bordes
     const F=(x,y)=>[X(x),8.3,Z(y)],c=[X(1000),9.2,Z(823)],R=[[815,735],[1185,735],[1172,945],[828,945]];
     for(const f of R)this.guirnalda(c,F(...f));R.forEach((f,i)=>this.guirnalda(F(...f),F(...R[(i+1)%4]),1));
-    [[[815,735],[500,262]],[[1185,735],[1590,262]],[[1172,945],[1585,1270]],[[828,945],[425,1190]],[[1185,735],[1585,585]],[[828,945],[410,900]],[[815,735],[410,640]],[[425,1190],[690,1390]],[[1172,945],[1420,1395]]].forEach(([a,b],i)=>this.guirnalda(F(...a),F(...b),i%2));
+    [[[815,735],[500,262]],[[1185,735],[1590,262]],[[1172,945],[1585,1270]],[[828,945],[425,1190]],[[1185,735],[1585,585]],[[828,945],[425,900]],[[815,735],[407,645]],[[425,1190],[690,1390]],[[1172,945],[1420,1395]]].forEach(([a,b],i)=>this.guirnalda(F(...a),F(...b),i%2));
     for(const [x,y,X1,Y1] of [[500,262,560,66],[1040,262,1000,66],[1590,262,1520,66],[1585,585,1732,560],[1585,900,1732,930],[1585,1270,1732,1300],[410,640,268,610],[410,900,268,930],[1420,1395,1400,1532],[690,1390,640,1532]])this.banderines([X(x),8.3,Z(y)],[X(X1),5.2,Z(Y1)]);
   }
   /* Parroquia Santa Bárbara: portada escalonada con remate curvo, cruz negra, tres arcos y torre a la derecha */
