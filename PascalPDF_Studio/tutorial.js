@@ -43,6 +43,8 @@
     function iniciar(clave, pasos, opciones = {}) {
         if (activo) return;
         if (!opciones.forzar && leer(clave)) return;
+        // Si está el aviso de cookies, esperar a que la persona decida (si no, se tapan uno al otro)
+        if (document.querySelector('.pl-ck')) { setTimeout(() => iniciar(clave, pasos, opciones), 600); return; }
         let i = 0;
         const velo = document.createElement('div');
         velo.className = 'tt-velo';
