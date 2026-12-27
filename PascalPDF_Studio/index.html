@@ -420,7 +420,7 @@
             <!-- Contenido de Marcadores -->
             <div id="left-content-bookmarks" class="flex-1 overflow-y-auto p-3 space-y-3 hidden">
                 <div class="flex gap-1">
-                    <input id="new-bookmark-input" type="text" placeholder="Nuevo marcador..." class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+                    <input id="new-bookmark-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();addBookmark();}" placeholder="Nuevo marcador..." class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500">
                     <button onclick="addBookmark()" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs">
                         <i class="fa-solid fa-plus"></i>
                     </button>
@@ -1789,7 +1789,8 @@
             obj.fontFamily = document.getElementById('prop-font-family').value;
             obj.fontSize = parseInt(document.getElementById('prop-font-size').value, 10) || 14;
             obj.color = document.getElementById('prop-font-color').value;
-            obj.link = document.getElementById('prop-link-url').value;
+            const enlace = document.getElementById('prop-link-url').value.trim();
+            obj.link = !enlace || /^(https?:\/\/|mailto:|tel:|#)/i.test(enlace) ? enlace : (/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(enlace) ? 'https://' + enlace : '');
             obj.alt = document.getElementById('prop-alt-text').value;
             renderCurrentPage();
         }
@@ -1920,16 +1921,7 @@
                 h: PAGE_H,
                 background: '#ffffff',
                 cropped: false,
-                objects: [{
-                    id: 'obj-' + Date.now(),
-                    type: 'text',
-                    x: 50, y: 80,
-                    text: 'NUEVA PÁGINA INSERTADA — Haz clic para editar contenido',
-                    fontSize: 15,
-                    fontFamily: 'Inter, sans-serif',
-                    color: '#18181b',
-                    bold: true
-                }]
+                objects: []
             });
             goToPage(currentPageIndex + 1);
             showToast("Nueva página en blanco insertada.", "emerald");
@@ -3639,6 +3631,7 @@
     <script src="wordlote.js"></script>
     <script src="unircarpeta.js"></script>
     <script src="blancas.js"></script>
+    <script src="dividir.js"></script>
     <script src="guardar.js"></script>
     <script src="acceso.js"></script>
 <script>
