@@ -79,7 +79,11 @@
             if (firmas[fid]) continue;
             try {
                 const r = await fetch(url);
-                firmas[fid] = JSON.parse(new TextDecoder().decode(await descifrar(clave, await r.arrayBuffer())));
+                const d = JSON.parse(new TextDecoder().decode(await descifrar(clave, await r.arrayBuffer())));
+                // La firma la escribió otra persona: solo se acepta una imagen PNG/JPEG en base64 y textos planos
+                if (d.png && !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(d.png)) d.png = null;
+                ['nombre', 'cargo', 'texto', 'texto_firma', 'correo', 'metodo'].forEach(k => { if (d[k] != null) d[k] = String(d[k]).slice(0, 300); });
+                firmas[fid] = d;
             } catch (e) { /* se reintenta en el siguiente sondeo */ }
         }
     }
@@ -148,7 +152,7 @@
             el.className = 'casilla' + (f.id === yoId ? ' mia' : '') + (f.firmado_en ? ' firmada' : '');
             el.style.cssText = `--c:${color(f.orden)};left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%`;
             el.innerHTML = fr
-                ? `${fr.png ? `<img src="${fr.png}" alt="Firma de ${esc(f.nombre)}">` : `<span style="font:600 clamp(12px,3vw,26px) Caveat,cursive;color:#1d4ed8">${esc(fr.texto_firma || '')}</span>`}
+                ? `${fr.png ? `<img src="${esc(fr.png)}" alt="Firma de ${esc(f.nombre)}">` : `<span style="font:600 clamp(12px,3vw,26px) Caveat,cursive;color:#1d4ed8">${esc(fr.texto_firma || '')}</span>`}
                    <small>${esc(fr.nombre)}${fr.cargo ? ' · ' + esc(fr.cargo) : ''}</small>${fr.texto ? `<small>${esc(fr.texto)}</small>` : ''}`
                 : `<span>${f.id === yoId ? 'Aquí va tu firma' : 'Firma de ' + esc(f.nombre)}</span>${f.cargo ? `<small>${esc(f.cargo)}</small>` : ''}`;
             box.appendChild(el);
@@ -351,7 +355,7 @@
         for (const f of info.firmantes) {
             const fr = firmas[f.id];
             if (!f.firmado_en || !fr) continue;
-            const img = fr.png ? await doc.embedPng(fr.png) : null;
+            const img = fr.png ? await (fr.png.startsWith('data:image/jpeg') ? doc.embedJpg(fr.png) : doc.embedPng(fr.png)) : null;
             const lineas = [toWinAnsi(fr.nombre + (fr.cargo ? ' · ' + fr.cargo : '')), ...(fr.texto ? [toWinAnsi(fr.texto)] : []),
                 toWinAnsi('Firmado electrónicamente · ' + new Date(f.firmado_en).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' }))];
             for (const c of f.campos || []) {
