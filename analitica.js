@@ -5,7 +5,7 @@
    - Sin señales de Google ni publicidad. */
 (function () {
   "use strict";
-  var ID = ""; // ID de medición de GA4 (G-XXXXXXXXXX). Vacío = no se mide nada.
+  var ID = "G-CGN63NSRQ6"; // ID de medición de GA4. Vacío = no se mide nada.
   if (!/^G-[A-Z0-9]+$/.test(ID) || window.PascaliaAnalitica) return;
 
   var UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
