@@ -10,7 +10,7 @@
   "use strict";
   var CLAVE = "pascalia_consentimiento", VERSION = 2; // 2: la analítica pasa a ser Google Analytics; se vuelve a preguntar a todos
   // Páginas con sesión, documentos o datos sensibles: aquí nunca se carga la analítica.
-  var SIN_MEDIR = /^\/(panel|sgsst|PascalPDF_Studio|PascalSign)(\/|$)/i;
+  var SIN_MEDIR = /^\/(panel|sgsst|PascalPDF_Studio|PascalSign|pv-car\/demo)(\/|$)/i;
   var CATS = [
     { id: "necesarias", nombre: "Necesarias", fija: true, txt: "Recuerdan tu elección de cookies, tu sesión en el panel o en PascalPDF y el avance de las demos. Sin ellas el sitio no funciona." },
     { id: "preferencias", nombre: "Preferencias", txt: "Guardan ajustes opcionales, como una firma o sello que decidas recordar en este navegador." },
