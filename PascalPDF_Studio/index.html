@@ -105,10 +105,32 @@
             #btn-mobile-mode-switch { width: auto; padding: 0 10px !important; }
             #doc-title-display { max-width: 34vw; }
             #mobile-mode-icon { display: none !important; }
-        }
-        /* Pantallas muy angostas (iPhone SE): el modo táctil ya se activa solo */
-        @media (max-width: 374px) {
+            /* En el celular el modo táctil se activa solo: el interruptor sobra y tapaba el nombre */
             #btn-mobile-mode-switch { display: none !important; }
+        }
+        /* Computadores medianos: textos largos del encabezado solo con ícono para que nada se encime */
+        @media (min-width: 640px) and (max-width: 1599px) {
+            #btn-mobile-mode-switch > span, header button[onclick="openModal('modal-all-features')"] > span { display: none !important; }
+            header .brand-word > span { display: none !important; }
+        }
+        /* Tabletas y portátiles pequeños: acciones del encabezado solo con ícono (el nombre queda en la ayuda) */
+        @media (min-width: 640px) and (max-width: 1365px) {
+            header > div:last-child span:not([class*="rounded-full"]) { display: none !important; }
+            header > div:last-child > * { padding-left: 9px !important; padding-right: 9px !important; }
+            header a.brand-word { display: none !important; }
+        }
+        @media (min-width: 640px) and (max-width: 899px) {
+            #mode-switch-group span { display: none !important; }
+        }
+        header > div:first-child { flex: none; }
+        header > div:last-child, #mode-switch-group { flex: none; }
+        header { gap: 10px; }
+        /* Pantallas muy angostas (iPhone SE): el modo táctil ya se activa solo */
+        @media (max-width: 389px) {
+            header { gap: 6px; padding-left: 8px; padding-right: 8px; }
+            header .hdr-btn { width: 34px; height: 34px; border-radius: 10px; }
+            header > div:last-child { gap: 5px !important; }
+            header .brand-flower { width: 30px; height: 30px; }
         }
 
         /* Marca */
@@ -715,7 +737,7 @@
             <span class="text-[10px] font-medium">Inspector</span>
         </button>
         <button onclick="fitPageToMobileScreen()" class="flex flex-col items-center justify-center gap-1 py-1 px-3 rounded-xl text-zinc-400 hover:text-white active:scale-95 transition">
-            <i class="fa-solid fa-Mobile-screen text-base text-emerald-400"></i>
+            <i class="fa-solid fa-arrows-left-right-to-line text-base text-emerald-400"></i>
             <span class="text-[10px] font-medium">Ajustar</span>
         </button>
     </nav>

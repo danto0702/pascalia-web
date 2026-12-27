@@ -188,7 +188,8 @@
     // ---- Entrar al editor y volver
     const volver = document.createElement('button');
     volver.className = 'hdr-btn lc-salir px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold border border-zinc-700 flex items-center gap-1.5';
-    volver.innerHTML = ico('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>') + ' Lector';
+    volver.innerHTML = ico('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>') + '<span class="hidden sm:inline">Lector</span>';
+    volver.setAttribute('aria-label', 'Lector');
     volver.title = 'Ver el documento en el lector';
     volver.hidden = true;
     volver.onclick = () => mostrar();
