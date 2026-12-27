@@ -5,14 +5,16 @@
    - API window.PascaliaConsent para condicionar cualquier script opcional futuro:
        PascaliaConsent.permitido("analitica") -> true/false
        PascaliaConsent.alCambiar(fn)
-   Hoy el sitio solo usa almacenamiento necesario: no hay analítica ni publicidad. */
+   Con permiso de «Analítica» carga /analitica.js (Google Analytics 4), salvo en SIN_MEDIR. No hay publicidad. */
 (function () {
   "use strict";
-  var CLAVE = "pascalia_consentimiento", VERSION = 1;
+  var CLAVE = "pascalia_consentimiento", VERSION = 2; // 2: la analítica pasa a ser Google Analytics; se vuelve a preguntar a todos
+  // Páginas con sesión, documentos o datos sensibles: aquí nunca se carga la analítica.
+  var SIN_MEDIR = /^\/(panel|sgsst|PascalPDF_Studio|PascalSign)(\/|$)/i;
   var CATS = [
     { id: "necesarias", nombre: "Necesarias", fija: true, txt: "Recuerdan tu elección de cookies, tu sesión en el panel o en PascalPDF y el avance de las demos. Sin ellas el sitio no funciona." },
     { id: "preferencias", nombre: "Preferencias", txt: "Guardan ajustes opcionales, como una firma o sello que decidas recordar en este navegador." },
-    { id: "analitica", nombre: "Analítica", txt: "Medición anónima de visitas. Hoy no usamos ninguna; si la activamos, solo correrá con tu permiso." }
+    { id: "analitica", nombre: "Analítica", txt: "Google Analytics: qué páginas se visitan, desde dónde llegan y si se usan los botones de contacto. Sin publicidad y solo con tu permiso." }
   ];
   var oyentes = [];
   function leer() { try { var v = JSON.parse(localStorage.getItem(CLAVE)); return v && v.v === VERSION ? v : null; } catch (e) { return null; } }
@@ -66,6 +68,13 @@
     var f = caja.querySelector("button"); if (detalle && f) f.focus();
   }
 
+  var medicion = false;
+  function medir() {
+    if (medicion || window.top !== window || SIN_MEDIR.test(location.pathname) || !window.PascaliaConsent.permitido("analitica")) return;
+    medicion = true;
+    var s = document.createElement("script"); s.src = "/analitica.js"; document.head.appendChild(s);
+  }
+
   function iniciar() {
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
     var destino = document.querySelector("main") || document.querySelector("h1");
@@ -87,6 +96,7 @@
     }
     document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("[data-pl-cookies]")) { e.preventDefault(); mostrar(true); } });
     if (!estado) mostrar(false);
+    medir(); oyentes.push(medir);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();

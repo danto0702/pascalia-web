@@ -7,7 +7,7 @@ El paso «Verificar cumplimiento» de `.github/workflows/pages.yml` (`.github/sc
 - `<script src="/legal.js" defer></script>` en el `<head>`: banner de cookies (aceptar/rechazar con el mismo peso, configurar), franja legal con datos del negocio y enlaces, enlace «Saltar al contenido» y foco visible. Herramientas internas pueden ocultar la franja con `<body data-sin-franja-legal>`, nunca el banner.
 - `<html lang="es-CO">`, `alt` en toda `<img>` (`alt=""` si es decorativa).
 - Existen: `/politica-de-datos/`, `/terminos/`, `/reembolsos/`, `/politica-de-cookies/`, `/eliminar-mis-datos/`, `/aviso-legal/`.
-- Analítica, píxeles o SDK de seguimiento solo detrás de `PascaliaConsent.permitido("analitica")`.
+- Analítica, píxeles o SDK de seguimiento solo detrás de `PascaliaConsent.permitido("analitica")`. Google Analytics 4 ya está en `/analitica.js` y lo carga `legal.js`: no se pega en las páginas. Una herramienta nueva con sesión, documentos o datos sensibles se agrega a `SIN_MEDIR` en `legal.js`. Nunca enviar datos personales en un evento.
 
 ## Manual (revisar en cada cambio)
 - **Formularios:** casilla de autorización sin marcar, enlace a la política, «soy mayor de 18 años»; pedir solo los datos necesarios para el fin.

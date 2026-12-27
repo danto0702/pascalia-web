@@ -193,6 +193,7 @@
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { r: r, j: j }; }); })
         .then(function (res) {
           if (res.r.ok && res.j.ok) {
+            document.dispatchEvent(new CustomEvent("pascalia:solicitud", { detail: { solucion: datos.solucion } }));
             var hecho = el("div", { "class": "pf-done", tabindex: "-1" },
               '<div class="pf-ok" aria-hidden="true">✓</div><h3>¡Recibimos tu solicitud!</h3>' +
               (res.j.radicado ? '<span class="pf-rad">' + esc(res.j.radicado) + "</span>" : "") +
