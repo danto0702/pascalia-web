@@ -957,7 +957,8 @@
             const areaH = c.sello ? h * c.ratio : h - subH * 1.4;
             if (c.firma.kind === 'text') {
                 const t = toWinAnsi(c.firma.text);
-                let size = Math.min(areaH * 0.85, 40);
+                // Mismo tamaño que en la pantalla (allí: alto del recuadro × 0,5, o × 0,7 de la parte de la firma con sello)
+                let size = h * (c.sello ? c.ratio * 0.7 : 0.5);
                 while (size > 8 && fuentes.script.widthOfTextAtSize(t, size) > w) size -= 1;
                 const p = ptR(x + (w - fuentes.script.widthOfTextAtSize(t, size)) / 2, y + areaH * 0.55 + size * 0.3);
                 page.drawText(t, { x: p.x, y: p.y, size, font: fuentes.script, color: rgb(0.11, 0.3, 0.85), rotate: giro });
