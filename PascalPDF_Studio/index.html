@@ -227,6 +227,9 @@
         }
         .pdf-text-hit:hover { background: rgba(253, 230, 138, 0.45); outline-style: solid; }
         .text-cover { position: absolute; background: #ffffff; pointer-events: none; }
+        /* Girar la firma: botón redondo en la esquina; tocar = 90°, arrastrar = giro libre */
+        .sig-girar { position: absolute; right: -15px; top: -15px; width: 30px; height: 30px; border-radius: 999px; background: #FFC107; color: #1F1F1F; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; font-size: 13px; cursor: grab; touch-action: none; z-index: 5; }
+        .sig-girar:active { cursor: grabbing; }
         [contenteditable="true"] { outline: 2px solid #FFB300 !important; cursor: text; background: #fff; }
         .draggable-item {
             cursor: move;
@@ -1477,6 +1480,22 @@
                     el.innerHTML = `<img src="${obj.src}" alt="${escapeHtml(obj.alt || 'Imagen insertada')}" draggable="false" style="width:${obj.w || 144}px;height:${obj.h || 96}px;object-fit:contain;" class="rounded border border-zinc-300">`;
                 }
 
+                // Firma girada (gira sobre su centro) y botón para girarla cuando está seleccionada
+                if (obj.type === 'signature') {
+                    el.style.transformOrigin = '50% 50%';
+                    el.style.rotate = (obj.rot || 0) + 'deg';
+                    if (selectedObjectId === obj.id) {
+                        const g = document.createElement('button');
+                        g.type = 'button';
+                        g.className = 'sig-girar';
+                        g.title = 'Girar la firma: toca para girar 90°, arrastra para girar libremente';
+                        g.setAttribute('aria-label', 'Girar la firma');
+                        g.innerHTML = '<i class="fa-solid fa-rotate-right"></i>';
+                        girarFirmaGestos(g, el, obj);
+                        el.appendChild(g);
+                    }
+                }
+
                 // Badge de orden de lectura si está activo
                 if (obj.showOrderBadge) {
                     const orderBadge = document.createElement('span');
@@ -1499,6 +1518,7 @@
                     if (window.__appReady) el.classList.add('obj-new');
                 }
                 layer.appendChild(el);
+                if (obj.type === 'signature') (window.__cajaFirma = window.__cajaFirma || {})[obj.id] = { w: el.offsetWidth, h: el.offsetHeight };
             });
 
             // Transición al cambiar de página
@@ -1780,6 +1800,43 @@
             el.addEventListener('blur', finish);
             el.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); el.blur(); }
+            });
+        }
+
+        // Girar la firma: un toque suma 90°; arrastrar gira libremente (se ajusta solo a 0/90/180/270 cuando está cerca)
+        function girarFirmaGestos(boton, el, obj) {
+            const parar = (e) => { e.stopPropagation(); };
+            boton.addEventListener('mousedown', parar);
+            boton.addEventListener('touchstart', parar, { passive: true });
+            boton.addEventListener('pointerdown', (e) => {
+                e.stopPropagation(); e.preventDefault();
+                const r = el.getBoundingClientRect();
+                const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+                const ang = (ev) => Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180 / Math.PI;
+                const a0 = ang(e), rot0 = obj.rot || 0, x0 = e.clientX, y0 = e.clientY;
+                let movio = false;
+                boton.setPointerCapture(e.pointerId);
+                const mover = (ev) => {
+                    if (!movio && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+                    movio = true;
+                    let r1 = Math.round(rot0 + ang(ev) - a0);
+                    r1 = ((r1 % 360) + 360) % 360;
+                    for (const s of [0, 90, 180, 270, 360]) if (Math.abs(r1 - s) <= 4) r1 = s % 360;
+                    obj.rot = r1;
+                    el.style.rotate = r1 + 'deg';
+                    boton.title = `Girada ${r1}°`;
+                };
+                const soltar = () => {
+                    boton.removeEventListener('pointermove', mover);
+                    boton.removeEventListener('pointerup', soltar);
+                    boton.removeEventListener('pointercancel', soltar);
+                    if (!movio) obj.rot = (((Math.round((rot0) / 90) * 90) + 90) % 360);
+                    renderCurrentPage();
+                    showToast(obj.rot ? `Firma girada ${obj.rot}°.` : 'Firma derecha.', 'indigo');
+                };
+                boton.addEventListener('pointermove', mover);
+                boton.addEventListener('pointerup', soltar);
+                boton.addEventListener('pointercancel', soltar);
             });
         }
 
@@ -3132,26 +3189,34 @@
                     return { x: box.x + vx, y: box.y + vy };
                 };
                 const rot = degrees(origRot);
+                // Giro de un bloque (firma girada): cada pieza gira alrededor del centro del bloque
+                let giro = null;
+                const ptG = (x, yTop) => {
+                    if (!giro) return pt(x, yTop);
+                    const dx = x - giro.cx, dy = yTop - giro.cy, c = Math.cos(giro.t * Math.PI / 180), s = Math.sin(giro.t * Math.PI / 180);
+                    return pt(giro.cx + dx * c - dy * s, giro.cy + dx * s + dy * c);
+                };
+                const rotG = () => giro ? degrees(origRot - giro.t) : rot;
                 const text = (str, x, yTop, size, font, color) => {
-                    const p = pt(x, yTop + size);
-                    page.drawText(toWinAnsi(str), { x: p.x, y: p.y, size: size * k, font, color, rotate: rot });
+                    const p = ptG(x, yTop + size);
+                    page.drawText(toWinAnsi(str), { x: p.x, y: p.y, size: size * k, font, color, rotate: rotG() });
                 };
                 const rect = (x, yTop, w, h, opts) => {
                     // Esquinas redondeadas (solo en páginas sin rotación)
-                    if (opts && opts.radio && origRot === 0) {
+                    if (opts && opts.radio && origRot === 0 && !giro) {
                         const { radio, ...o } = opts;
                         const r = radio * k, W = w * k, H = h * k, tl = pt(x, yTop);
                         page.drawSvgPath(`M ${r} 0 H ${W - r} Q ${W} 0 ${W} ${r} V ${H - r} Q ${W} ${H} ${W - r} ${H} H ${r} Q 0 ${H} 0 ${H - r} V ${r} Q 0 0 ${r} 0 Z`, { x: tl.x, y: tl.y, ...o });
                         return;
                     }
                     if (opts && 'radio' in opts) { opts = { ...opts }; delete opts.radio; }
-                    const p = pt(x, yTop + h);
+                    const p = ptG(x, yTop + h);
                     const ww = w * k, hh = h * k;
-                    page.drawRectangle({ x: p.x, y: p.y, width: ww, height: hh, ...opts, rotate: rot });
+                    page.drawRectangle({ x: p.x, y: p.y, width: ww, height: hh, ...opts, rotate: rotG() });
                 };
                 const image = (img, x, yTop, w, h) => {
-                    const p = pt(x, yTop + h);
-                    page.drawImage(img, { x: p.x, y: p.y, width: w * k, height: h * k, rotate: rot });
+                    const p = ptG(x, yTop + h);
+                    page.drawImage(img, { x: p.x, y: p.y, width: w * k, height: h * k, rotate: rotG() });
                 };
 
                 if (!pData.srcId && !pData.raster) {
@@ -3256,6 +3321,10 @@
                         }
                     } else if (obj.type === 'signature') {
                         const sx = obj.x + 16, sy = obj.y + 8;
+                        if (obj.rot) {
+                            const caja = (window.__cajaFirma || {})[obj.id] || { w: (obj.src ? obj.w : 200) + 32, h: (obj.src ? obj.h : (obj.fontSize || 30) * 1.1) + 30 };
+                            giro = { cx: obj.x + caja.w / 2, cy: obj.y + caja.h / 2, t: obj.rot };
+                        }
                         let h;
                         if (obj.src) {
                             const img = await embedDataImage(pdfDoc, imgCache, obj.src);
@@ -3274,6 +3343,7 @@
                         } else {
                             text(obj.subtext || 'Firma Electrónica', sx, sy + h + 4, 7, fonts.mono, rgb(0.35, 0.35, 0.4));
                         }
+                        giro = null;
                     } else if (obj.type === 'markup') {
                         const w = obj.width || 240, h = obj.height || 22;
                         if (obj.kind === 'strike') rect(obj.x, obj.y + h / 2 - 1.2, w, 2.4, { color: rgb(0.86, 0.15, 0.15) });
