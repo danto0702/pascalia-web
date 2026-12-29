@@ -93,7 +93,10 @@
         .colocada .sub { font: 9px/13px ui-monospace, Menlo, monospace; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
         .colocada .asa { position: absolute; right: -14px; bottom: -14px; width: 30px; height: 30px; border-radius: 999px; background: var(--yellow); box-shadow: 0 2px 6px rgba(0,0,0,.25); display: none; }
         .colocada .quitar { position: absolute; left: -14px; top: -14px; width: 30px; height: 30px; border-radius: 999px; background: var(--graphite); color: #fff; display: none; font-size: 16px; line-height: 30px; text-align: center; }
+        .colocada .girar { position: absolute; right: -14px; top: -14px; width: 30px; height: 30px; border-radius: 999px; background: var(--yellow); color: var(--graphite); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); display: none; align-items: center; justify-content: center; padding: 0; touch-action: none; cursor: grab; }
+        .colocada .girar svg { width: 15px; height: 15px; pointer-events: none; }
         .colocada.activa .asa, .colocada.activa .quitar { display: block; }
+        .colocada.activa .girar { display: flex; }
         a.btn { text-decoration: none; color: var(--graphite); }
         .dock .btn { white-space: nowrap; padding-left: 14px; padding-right: 14px; }
         .casilla-req { position: absolute; border: 2px dashed #2563EB; background: rgba(37,99,235,.09); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #1D4ED8; font: 600 11px Inter, sans-serif; text-align: center; padding: 2px; }
@@ -601,11 +604,11 @@
             const cuerpo = c.sello
                 ? `<div style="height:${(c.ratio * 100).toFixed(2)}%;display:flex;justify-content:center">${contenido.replace('calc(100% - 13px)', '100%').replace('<img ', '<img style="height:100%;width:auto;max-width:100%" ')}</div><div style="margin-top:2%">${PascalSello.html(c.sello)}</div>`
                 : `${contenido}<div class="sub">${esc(textoSub(c))}</div>`;
-            el.innerHTML = `${cuerpo}<button class="quitar" aria-label="Quitar firma">×</button><span class="asa" aria-hidden="true"></span>`;
+            el.innerHTML = `${cuerpo}<button class="quitar" aria-label="Quitar firma">×</button><button class="girar" aria-label="Girar la firma" title="Toca para girar 90°, arrastra para girar libremente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button><span class="asa" aria-hidden="true"></span>`;
             box.appendChild(el);
             gestos(el, c, box);
         }
-        Object.assign(el.style, { left: c.x * 100 + '%', top: c.y * 100 + '%', width: c.w * 100 + '%', height: c.h * 100 + '%' });
+        Object.assign(el.style, { left: c.x * 100 + '%', top: c.y * 100 + '%', width: c.w * 100 + '%', height: c.h * 100 + '%', rotate: (c.rot || 0) + 'deg' });
     }
 
     function gestos(el, c, box) {
@@ -614,6 +617,15 @@
             e.stopPropagation();
             if (e.target.classList.contains('quitar')) return;
             activar(c.id);
+            if (e.target.closest('.girar')) {
+                // Girar: tocar = 90°; arrastrar = giro libre (se ajusta a 0/90/180/270 cuando está cerca)
+                const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+                const ang = (ev) => Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180 / Math.PI;
+                modo = 'girar';
+                ini = { x: e.clientX, y: e.clientY, a: ang(e), rot: c.rot || 0, movio: false, ang };
+                el.setPointerCapture(e.pointerId);
+                return;
+            }
             modo = e.target.classList.contains('asa') ? 'tam' : 'mover';
             ini = { x: e.clientX, y: e.clientY, c: { ...c }, W: box.clientWidth, H: box.clientHeight };
             el.setPointerCapture(e.pointerId);
@@ -621,6 +633,15 @@
         el.addEventListener('pointermove', (e) => {
             if (!modo) return;
             e.preventDefault();
+            if (modo === 'girar') {
+                if (!ini.movio && Math.hypot(e.clientX - ini.x, e.clientY - ini.y) < 5) return;
+                ini.movio = true;
+                let r1 = ((Math.round(ini.rot + ini.ang(e) - ini.a) % 360) + 360) % 360;
+                for (const s of [0, 90, 180, 270, 360]) if (Math.abs(r1 - s) <= 4) r1 = s % 360;
+                c.rot = r1;
+                dibujarColocada(c);
+                return;
+            }
             const dx = (e.clientX - ini.x) / ini.W, dy = (e.clientY - ini.y) / ini.H;
             if (modo === 'mover') {
                 c.x = Math.max(0, Math.min(1 - c.w, ini.c.x + dx));
@@ -635,7 +656,11 @@
             }
             dibujarColocada(c);
         });
-        const fin = () => { modo = null; };
+        const fin = () => {
+            if (modo === 'girar' && !ini.movio) { c.rot = ((Math.round(ini.rot / 90) * 90) + 90) % 360; dibujarColocada(c); }
+            if (modo === 'girar') mostrarAyuda(c.rot ? `Firma girada ${c.rot}°.` : 'Firma derecha.');
+            modo = null;
+        };
         el.addEventListener('pointerup', fin);
         el.addEventListener('pointercancel', fin);
         el.querySelector('.quitar').addEventListener('click', (e) => {
@@ -924,33 +949,37 @@
                 return { x: box.x + x, y: box.y + y };
             };
             const x = c.x * W, y = c.y * H, w = c.w * W, h = c.h * H;
+            // Firma girada: cada pieza gira alrededor del centro del recuadro
+            const t = c.rot || 0, gcx = x + w / 2, gcy = y + h / 2, gc = Math.cos(t * Math.PI / 180), gs = Math.sin(t * Math.PI / 180);
+            const ptR = (vx, vy) => { const dx = vx - gcx, dy = vy - gcy; return pt(gcx + dx * gc - dy * gs, gcy + dx * gs + dy * gc); };
+            const giro = degrees(rot - t);
             const subH = Math.min(9, h * 0.22);
             const areaH = c.sello ? h * c.ratio : h - subH * 1.4;
             if (c.firma.kind === 'text') {
                 const t = toWinAnsi(c.firma.text);
                 let size = Math.min(areaH * 0.85, 40);
                 while (size > 8 && fuentes.script.widthOfTextAtSize(t, size) > w) size -= 1;
-                const p = pt(x + (w - fuentes.script.widthOfTextAtSize(t, size)) / 2, y + areaH * 0.55 + size * 0.3);
-                page.drawText(t, { x: p.x, y: p.y, size, font: fuentes.script, color: rgb(0.11, 0.3, 0.85), rotate: degrees(rot) });
+                const p = ptR(x + (w - fuentes.script.widthOfTextAtSize(t, size)) / 2, y + areaH * 0.55 + size * 0.3);
+                page.drawText(t, { x: p.x, y: p.y, size, font: fuentes.script, color: rgb(0.11, 0.3, 0.85), rotate: giro });
             } else {
                 const img = imgs[c.firma.id] || (imgs[c.firma.id] = await pdf.embedPng(c.firma.src));
                 const k = Math.min(w / img.width, areaH / img.height);
                 const iw = img.width * k, ih = img.height * k;
-                const p = pt(x + (w - iw) / 2, y + (areaH - ih) / 2 + ih);
-                page.drawImage(img, { x: p.x, y: p.y, width: iw, height: ih, rotate: degrees(rot) });
+                const p = ptR(x + (w - iw) / 2, y + (areaH - ih) / 2 + ih);
+                page.drawImage(img, { x: p.x, y: p.y, width: iw, height: ih, rotate: giro });
             }
             if (c.sello) {
                 const gap = (h - areaH) - PascalSello.alto(w, c.sello);
                 PascalSello.pdf({
-                    texto: (t, tx, ty, size, font, color) => { const p = pt(tx, ty + size); page.drawText(t, { x: p.x, y: p.y, size, font, color, rotate: degrees(rot) }); },
+                    texto: (t, tx, ty, size, font, color) => { const p = ptR(tx, ty + size); page.drawText(t, { x: p.x, y: p.y, size, font, color, rotate: giro }); },
                     rect: (rx, ry, rw, rh, o) => {
                         const { radio, ...op } = o;
-                        if (rot === 0) {
-                            const tl = pt(rx, ry);
+                        if (rot === 0 && !t) {
+                            const tl = ptR(rx, ry);
                             page.drawSvgPath(`M ${radio} 0 H ${rw - radio} Q ${rw} 0 ${rw} ${radio} V ${rh - radio} Q ${rw} ${rh} ${rw - radio} ${rh} H ${radio} Q 0 ${rh} 0 ${rh - radio} V ${radio} Q 0 0 ${radio} 0 Z`, { x: tl.x, y: tl.y, ...op });
                         } else {
-                            const p = pt(rx, ry + rh);
-                            page.drawRectangle({ x: p.x, y: p.y, width: rw, height: rh, ...op, rotate: degrees(rot) });
+                            const p = ptR(rx, ry + rh);
+                            page.drawRectangle({ x: p.x, y: p.y, width: rw, height: rh, ...op, rotate: giro });
                         }
                     }
                 }, { regular: fuentes.helv }, x, y + areaH + Math.max(0, gap), w, c.sello, toWinAnsi);
@@ -958,8 +987,8 @@
                 const sub = toWinAnsi(textoSub(c));
                 let s = Math.max(4, subH * 0.8);
                 while (s > 3.5 && fuentes.mono.widthOfTextAtSize(sub, s) > w) s -= 0.25;
-                const ps = pt(x, y + h - subH * 0.25);
-                page.drawText(sub, { x: ps.x, y: ps.y, size: s, font: fuentes.mono, color: rgb(0.35, 0.35, 0.4), rotate: degrees(rot) });
+                const ps = ptR(x, y + h - subH * 0.25);
+                page.drawText(sub, { x: ps.x, y: ps.y, size: s, font: fuentes.mono, color: rgb(0.35, 0.35, 0.4), rotate: giro });
             }
         }
         if (evidencia) hojaEvidencia(pdf, fuentes, rgb);
