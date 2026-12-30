@@ -3145,7 +3145,7 @@
                 mono: await pdfDoc.embedFont(StandardFonts.Courier)
             };
             const imgCache = {};
-            const srcDocs = {};
+            const srcDocs = {}, copiadas = {};
             const list = indices || pdfPages.map((_, i) => i);
             const watermarkEl = document.getElementById('watermark-text-el');
             const watermark = watermarkEl.classList.contains('hidden') ? '' : watermarkEl.textContent.trim();
@@ -3167,7 +3167,16 @@
                         srcDocs[pData.srcId] = await PDFDocument.load(source.bytes, { ignoreEncryption: true });
                         if (window.PascalTools) srcDocs[pData.srcId] = await PascalTools.prepareSourceDoc(srcDocs[pData.srcId], pData.srcId);
                     }
-                    const [copied] = await pdfDoc.copyPages(srcDocs[pData.srcId], [pData.srcIndex]);
+                    // Copiar de una vez todas las páginas que se usan de este documento: en los PDF escaneados las
+                    // páginas comparten recursos (todas las imágenes) y copiarlas una a una los duplica en cada página.
+                    if (!copiadas[pData.srcId]) {
+                        const usadas = [...new Set(list.filter(j => pdfPages[j].srcId === pData.srcId && !pdfPages[j].raster).map(j => pdfPages[j].srcIndex))];
+                        const hechas = await pdfDoc.copyPages(srcDocs[pData.srcId], usadas);
+                        copiadas[pData.srcId] = new Map(usadas.map((n, k) => [n, hechas[k]]));
+                    }
+                    let copied = copiadas[pData.srcId].get(pData.srcIndex);
+                    if (copied && !copied.__usada) copied.__usada = true;
+                    else [copied] = await pdfDoc.copyPages(srcDocs[pData.srcId], [pData.srcIndex]); // página duplicada
                     page = pdfDoc.addPage(copied);
                 } else {
                     page = pdfDoc.addPage([PAGE_W, logicalH]);
