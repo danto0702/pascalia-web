@@ -3171,6 +3171,7 @@
                     // páginas comparten recursos (todas las imágenes) y copiarlas una a una los duplica en cada página.
                     if (!copiadas[pData.srcId]) {
                         const usadas = [...new Set(list.filter(j => pdfPages[j].srcId === pData.srcId && !pdfPages[j].raster).map(j => pdfPages[j].srcIndex))];
+                        if (window.PascalTools && PascalTools.podarRecursos) await PascalTools.podarRecursos(srcDocs[pData.srcId], usadas);
                         const hechas = await pdfDoc.copyPages(srcDocs[pData.srcId], usadas);
                         copiadas[pData.srcId] = new Map(usadas.map((n, k) => [n, hechas[k]]));
                     }
