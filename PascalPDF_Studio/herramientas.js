@@ -803,6 +803,45 @@
     }
 
     // ------------------------------------------------------------------ 14. Comprimir
+    // Descomprime un flujo Flate (zlib) en el navegador
+    async function inflar(data) {
+        const ds = new DecompressionStream('deflate');
+        const out = new Response(new Blob([data]).stream().pipeThrough(ds));
+        return new Uint8Array(await out.arrayBuffer());
+    }
+    // Quita el predictor PNG (filas con un byte de filtro al inicio)
+    function quitarPredictorPNG(d, ancho, comp) {
+        const fila = ancho * comp, alto = Math.floor(d.length / (fila + 1));
+        const out = new Uint8Array(fila * alto);
+        for (let y = 0; y < alto; y++) {
+            const f = d[y * (fila + 1)], o = y * (fila + 1) + 1, q = y * fila;
+            for (let x = 0; x < fila; x++) {
+                const raw = d[o + x], a = x >= comp ? out[q + x - comp] : 0, b = y ? out[q - fila + x] : 0, c = (x >= comp && y) ? out[q - fila + x - comp] : 0;
+                let v;
+                if (f === 0) v = raw; else if (f === 1) v = raw + a; else if (f === 2) v = raw + b; else if (f === 3) v = raw + ((a + b) >> 1);
+                else { const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c); v = raw + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c); }
+                out[q + x] = v & 255;
+            }
+        }
+        return out;
+    }
+    // Componentes de color de una imagen (1 = gris, 3 = color); null si no se sabe convertir
+    function componentes(dict, ctx) {
+        const { PDFName, PDFArray } = PDFLib;
+        let cs = dict.get(PDFName.of('ColorSpace'));
+        if (cs && !(cs instanceof PDFName) && !(cs instanceof PDFArray)) cs = ctx.lookup(cs);
+        const n = cs ? cs.toString() : '';
+        if (n === '/DeviceRGB' || n === '/CalRGB') return 3;
+        if (n === '/DeviceGray' || n === '/CalGray') return 1;
+        if (cs instanceof PDFArray && cs.get(0).toString() === '/ICCBased') {
+            const icc = ctx.lookup(cs.get(1));
+            const N = icc && icc.dict ? icc.dict.get(PDFName.of('N')) : null;
+            const v = N ? Number(N.toString()) : 0;
+            return v === 3 || v === 1 ? v : null;
+        }
+        return null;
+    }
+
     async function compressBytes(bytes) {
         const { PDFDocument, PDFName, PDFNumber, PDFRawStream } = PDFLib;
         const doc = await PDFDocument.load(bytes);
@@ -812,23 +851,44 @@
             if (!(obj instanceof PDFRawStream)) continue;
             const dict = obj.dict;
             if (dict.get(PDFName.of('Subtype'))?.toString() !== '/Image') continue;
-            if (dict.get(PDFName.of('Filter'))?.toString() !== '/DCTDecode') continue;
-            const cs = dict.get(PDFName.of('ColorSpace'))?.toString();
-            if (cs !== '/DeviceRGB' && cs !== '/DeviceGray') continue;
-            if (dict.get(PDFName.of('SMask')) || dict.get(PDFName.of('Mask'))) continue;
+            if (dict.get(PDFName.of('SMask')) || dict.get(PDFName.of('Mask')) || dict.get(PDFName.of('ImageMask'))?.toString() === 'true') continue;
+            const filtro = dict.get(PDFName.of('Filter'))?.toString();
+            const comp = componentes(dict, ctx);
             const data = obj.contents;
-            if (data.length < 60000) continue;
-            let bmp;
-            try { bmp = await createImageBitmap(new Blob([data], { type: 'image/jpeg' })); } catch (e) { continue; }
-            const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+            if (!comp || data.length < 60000) continue;
+            let fuente; // ImageBitmap o canvas con la imagen original
+            try {
+                if (filtro === '/DCTDecode') {
+                    fuente = await createImageBitmap(new Blob([data], { type: 'image/jpeg' }));
+                } else if (filtro === '/FlateDecode') {
+                    // Imagen sin pérdida (lo usual en escáneres que pesan mucho): se descomprime y se pasa a JPEG
+                    const w = Number(dict.get(PDFName.of('Width')).toString()), h = Number(dict.get(PDFName.of('Height')).toString());
+                    if (Number(dict.get(PDFName.of('BitsPerComponent'))?.toString() || 8) !== 8) continue;
+                    let px = await inflar(data);
+                    const dp = dict.get(PDFName.of('DecodeParms')); const dpd = dp && (dp.get ? dp : ctx.lookup(dp));
+                    const pred = dpd && dpd.get(PDFName.of('Predictor')) ? Number(dpd.get(PDFName.of('Predictor')).toString()) : 1;
+                    if (pred >= 10) px = quitarPredictorPNG(px, w, comp); else if (pred !== 1) continue;
+                    if (px.length < w * h * comp) continue;
+                    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+                    const id = cv.getContext('2d').createImageData(w, h);
+                    for (let i = 0, j = 0; i < w * h; i++, j += comp) {
+                        const r = px[j], g = comp === 3 ? px[j + 1] : r, b = comp === 3 ? px[j + 2] : r;
+                        id.data[i * 4] = r; id.data[i * 4 + 1] = g; id.data[i * 4 + 2] = b; id.data[i * 4 + 3] = 255;
+                    }
+                    cv.getContext('2d').putImageData(id, 0, 0);
+                    fuente = cv;
+                } else continue;
+            } catch (e) { continue; }
+            const k = Math.min(1, 1600 / Math.max(fuente.width, fuente.height));
             const canvas = document.createElement('canvas');
-            canvas.width = Math.round(bmp.width * k);
-            canvas.height = Math.round(bmp.height * k);
-            canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+            canvas.width = Math.round(fuente.width * k);
+            canvas.height = Math.round(fuente.height * k);
+            canvas.getContext('2d').drawImage(fuente, 0, 0, canvas.width, canvas.height);
             const blob = await canvasBlob(canvas, 'image/jpeg', 0.62);
             const nb = new Uint8Array(await blob.arrayBuffer());
             if (nb.length >= data.length * 0.9) continue;
             const nd = dict.clone(ctx);
+            nd.set(PDFName.of('Filter'), PDFName.of('DCTDecode'));
             nd.set(PDFName.of('Width'), PDFNumber.of(canvas.width));
             nd.set(PDFName.of('Height'), PDFNumber.of(canvas.height));
             nd.set(PDFName.of('ColorSpace'), PDFName.of('DeviceRGB'));
@@ -838,9 +898,44 @@
             nd.delete(PDFName.of('Decode'));
             ctx.assign(ref, PDFRawStream.of(nd, nb));
             changed++;
+            await new Promise(r => setTimeout(r, 0));
         }
         const out = await doc.save({ useObjectStreams: true });
         return { out, changed };
+    }
+
+    // Antes de copiar páginas: cada página queda solo con las imágenes que de verdad usa.
+    // En los escaneos todas las páginas comparten la lista completa de imágenes; sin esto, al borrar
+    // páginas sus imágenes seguían dentro del archivo.
+    async function podarRecursos(doc, indices) {
+        const { PDFName, PDFDict, PDFArray, PDFRawStream, decodePDFRawStream } = PDFLib;
+        const ctx = doc.context, pages = doc.getPages();
+        for (const i of indices) {
+            const page = pages[i];
+            if (!page) continue;
+            try {
+                const res = page.node.Resources();
+                if (!res) continue;
+                const xo = res.lookup(PDFName.of('XObject'));
+                if (!(xo instanceof PDFDict) || xo.keys().length < 2) continue;
+                let cont = page.node.get(PDFName.of('Contents'));
+                cont = cont ? ctx.lookup(cont) : null;
+                const flujos = cont instanceof PDFArray ? cont.asArray().map(r => ctx.lookup(r)) : [cont];
+                let texto = '';
+                for (const f of flujos) {
+                    if (!(f instanceof PDFRawStream)) { if (f && f.getContentsString) { texto += f.getContentsString(); continue; } throw new Error('contenido raro'); }
+                    texto += new TextDecoder('latin1').decode(decodePDFRawStream(f).decode());
+                }
+                const usados = new Set([...texto.matchAll(/\/([^\s\/\[\]<>(){}%]+)\s+Do\b/g)].map(m => m[1]));
+                if (usados.size >= xo.keys().length) continue;
+                const nuevoXo = PDFDict.withContext(ctx);
+                for (const k of xo.keys()) if (usados.has(k.decodeText ? k.decodeText() : k.asString().slice(1))) nuevoXo.set(k, xo.get(k));
+                const nuevoRes = res.clone(ctx);
+                nuevoRes.set(PDFName.of('XObject'), nuevoXo);
+                page.node.set(PDFName.of('Resources'), nuevoRes);
+            } catch (e) { /* si no se puede leer el contenido, la página se copia tal cual */ }
+        }
+        return doc;
     }
 
     async function compressAndSave() {
@@ -1014,7 +1109,7 @@
             if (n) setTimeout(() => showToast(`Este PDF tiene ${n} campo(s) de formulario: escribe directamente sobre ellos.`, 'emerald'), 400);
         },
         decoratePage: (page, layer) => { renderSearchHits(page, layer); renderAcroFields(page, layer); renderCrop(page, layer); },
-        prepareSourceDoc, drawOcrLayer, applyCrop,
+        prepareSourceDoc, podarRecursos, drawOcrLayer, applyCrop,
         finishDocument: (pdfDoc, list, full) => { if (full) writeOutline(pdfDoc, list); if (cleanOnExport) cleanDocument(pdfDoc); },
         unlockPDF, clearSearch, makeSignatureObject,
         // acciones del catálogo
